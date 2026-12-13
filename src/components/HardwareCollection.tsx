@@ -1,8 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash } from '@phosphor-icons/react';
+import { Plus } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
@@ -13,7 +12,9 @@ import { hardwareSections, matchesHardwareFilters } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
-import { CoverImage } from './CoverImage';
+import { HardwareCard } from './HardwareCard';
+import { useTheme } from '@/contexts/theme-context';
+import { collectionGridClass } from '@/lib/themes';
 
 interface HardwareCollectionProps {
   categories: PlatformCategory[];
@@ -34,6 +35,7 @@ interface HardwareCollectionProps {
 export function HardwareCollection({
   categories, platform, search, kind, addOpen, onAddClose, items, loading, loadError, saving, onRetry, onSave, onDelete,
 }: HardwareCollectionProps) {
+  const { theme } = useTheme();
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
   const [deleting, setDeleting] = useState<Hardware | null>(null);
 
@@ -86,38 +88,10 @@ export function HardwareCollection({
               {matching.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{query || kind !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className={collectionGridClass(theme)}>
                   {matching.map(item => (
-                    <Card key={item.id} className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <CoverImage
-                          platform={item.platform}
-                          coverUrl={item.coverUrl}
-                          alt={`${item.name} image`}
-                          className="h-16 w-12 shrink-0 rounded"
-                          style={{ objectFit: 'contain' }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold break-words">{item.name}</h3>
-                          <p className="text-sm text-muted-foreground">
-                            {item.kind === 'console' ? 'Console' : 'Accessory'} · Quantity: {item.quantity}
-                          </p>
-                          {item.serial && (
-                            <p className="break-all text-sm text-muted-foreground">Serial number: {item.serial}</p>
-                          )}
-                          {item.purchasePrice != null && (
-                            <p className="text-sm text-muted-foreground">Paid: £{item.purchasePrice.toFixed(2)}</p>
-                          )}
-                          {item.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.notes}</p>}
-                        </div>
-                        <div className="flex shrink-0 gap-1">
-                          <Button size="icon" variant="ghost" aria-label={`Edit ${item.name}`} disabled={!available}
-                            onClick={() => setDraft({ item, platform: item.platform })}><Pencil size={16} /></Button>
-                          <Button size="icon" variant="ghost" aria-label={`Delete ${item.name}`} disabled={!available}
-                            onClick={() => setDeleting(item)}><Trash size={16} /></Button>
-                        </div>
-                      </div>
-                    </Card>
+                    <HardwareCard key={item.id} item={item} category={categories.find(category => category.id === item.platform)}
+                      available={available} onEdit={() => setDraft({ item, platform: item.platform })} onDelete={() => setDeleting(item)} />
                   ))}
                 </div>
               )}

@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 let server;
 let HardwareRepository;
 let hardwareSections;
 let matchesHardwareFilters;
+let HardwareCard;
+let ThemeProvider;
 
 before(async () => {
   server = await createServer({
     configFile: false,
     optimizeDeps: { noDiscovery: true, include: [] },
+    resolve: { alias: { '@': fileURLToPath(new URL('../../src', import.meta.url)) } },
     server: { middlewareMode: true, ws: false },
   });
   ({ HardwareRepository, hardwareSections, matchesHardwareFilters } = await server.ssrLoadModule('/src/lib/hardware.ts'));
+  ({ HardwareCard } = await server.ssrLoadModule('/src/components/HardwareCard.tsx'));
+  ({ ThemeProvider } = await server.ssrLoadModule('/src/contexts/theme-context.tsx'));
 });
 
 after(async () => {
@@ -104,4 +112,26 @@ test('hardware search and type filters work together', () => {
   assert.equal(matchesHardwareFilters(accessory, ' SILVER ', 'console'), false);
   assert.equal(matchesHardwareFilters(accessory, 'accessory', 'all'), true);
   assert.equal(matchesHardwareFilters(console, 'controller', 'all'), false);
+});
+
+test('hardware cards retain details and actions across all themes', () => {
+  const previousStorage = globalThis.localStorage;
+  const item = { id: '1', name: 'Controller', platform: 'OLD', kind: 'accessory', quantity: 2,
+    serial: 'ABC-123', purchasePrice: 0, coverUrl: 'https://example.com/image.jpg', notes: 'Special edition' };
+  try {
+    for (const theme of ['clean-minimal', 'neon-arcade', 'retro-collector', 'dashboard-pro']) {
+      globalThis.localStorage = { getItem: key => key === 'gamevault-theme' ? theme : null };
+      const html = renderToStaticMarkup(React.createElement(ThemeProvider, null,
+        React.createElement(HardwareCard, { item, available: true, onEdit() {}, onDelete() {} })));
+      for (const expected of ['game-card', 'status-owned', 'Controller', 'ABC-123', '£0.00',
+        'Special edition', 'https://example.com/image.jpg', 'Edit Controller', 'Delete Controller']) {
+        assert.ok(html.includes(expected), `${theme} should include ${expected}`);
+      }
+      assert.match(html, /accessory/i);
+      assert.match(html, /OLD/);
+    }
+  } finally {
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
 });

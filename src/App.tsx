@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { CollectionThemeControls, type Collection } from '@/components/CollectionThemeControls';
 import { DarkModeToggle } from '@/components/DarkModeToggle';
 import { useTheme } from '@/contexts/theme-context';
+import { collectionGridClass } from '@/lib/themes';
 
 type StatusFilter = 'all' | 'owned' | 'wanted' | 'priority';
 
@@ -215,9 +216,7 @@ function App() {
     />
   );
 
-  const gridClass = theme === 'dashboard-pro'
-    ? 'grid grid-cols-1 lg:grid-cols-2 gap-2'
-    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4';  return (
+  return (
     <div className="min-h-screen bg-background">
       <Toaster />
       {/* ── NEON ARCADE HEADER ── */}
@@ -423,7 +422,7 @@ function App() {
             )}
           </div>
         ) : (
-          <div className={gridClass}>
+          <div className={collectionGridClass(theme)}>
             {filteredGames.map(game => (
               <GameCard
                 key={game.id}

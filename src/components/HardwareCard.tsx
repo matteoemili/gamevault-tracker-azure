@@ -1,0 +1,142 @@
+import { Pencil, Trash } from '@phosphor-icons/react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { useTheme } from '@/contexts/theme-context';
+import { PLATFORM_LOGOS, type Hardware } from '@/lib/types';
+import type { PlatformCategory } from './CategoryDialog';
+import { CoverImage } from './CoverImage';
+import { PlatformLogo } from './PlatformLogo';
+
+interface HardwareCardProps {
+  item: Hardware;
+  category?: PlatformCategory;
+  available: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+export function HardwareCard({ item, category, available, onEdit, onDelete }: HardwareCardProps) {
+  const { theme } = useTheme();
+  const platformName = category?.name ?? item.platform;
+  const kind = item.kind === 'console' ? 'Console' : 'Accessory';
+  const price = item.purchasePrice != null ? `£${item.purchasePrice.toFixed(2)}` : undefined;
+  const platformLogo = category?.logoUrl || PLATFORM_LOGOS[item.platform];
+  const image = (className: string, retro = false) => (
+    <CoverImage platform={item.platform} coverUrl={item.coverUrl} alt={`${item.name} image`}
+      className={className} style={{ objectFit: 'contain', ...(retro ? { border: '2px solid #c5a572' } : {}) }} />
+  );
+  const actions = (className: string, buttonClass: string, size: number, outline = false) => (
+    <div className={className}>
+      <Button size="icon" variant={outline ? 'outline' : 'ghost'} aria-label={`Edit ${item.name}`} disabled={!available}
+        onClick={onEdit} className={buttonClass}><Pencil size={size} /></Button>
+      <Button size="icon" variant={outline ? 'outline' : 'ghost'} aria-label={`Delete ${item.name}`} disabled={!available}
+        onClick={onDelete} className={`${buttonClass} text-destructive`}><Trash size={size} /></Button>
+    </div>
+  );
+
+  if (theme === 'neon-arcade') {
+    return (
+      <Card className="p-5 game-card status-owned">
+        <div className="flex items-start justify-between gap-3">
+          {image('w-10 h-14 rounded flex-shrink-0 opacity-80')}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-primary font-mono text-xs opacity-50 break-words">[{platformName.toUpperCase().replace(/\s/g, '_')}]</span>
+            </div>
+            <h3 className="font-mono font-bold text-sm mb-3 leading-snug break-words" style={{ color: 'var(--primary)' }}>
+              <span className="opacity-40 mr-1">&gt;</span>{item.name}
+            </h3>
+            <div className="font-mono text-xs space-y-1" style={{ color: 'var(--muted-foreground)' }}>
+              <div><span className="opacity-50">STATUS:</span> <span className="font-bold" style={{ color: '#4ade80' }}>✓ ACQUIRED</span></div>
+              <div><span className="opacity-50">TYPE:</span> {kind.toUpperCase()}</div>
+              <div><span className="opacity-50">QUANTITY:</span> {item.quantity}</div>
+              {item.serial && <div className="break-all"><span className="opacity-50">SERIAL:</span> {item.serial}</div>}
+              {price && <div><span className="opacity-50">COST:</span> <span className="text-primary">{price}</span></div>}
+              {item.notes && <p className="mt-2 opacity-70 italic whitespace-pre-wrap break-words">// {item.notes}</p>}
+            </div>
+          </div>
+          {actions('flex flex-col gap-1.5 flex-shrink-0', 'h-7 w-7', 13)}
+        </div>
+      </Card>
+    );
+  }
+
+  if (theme === 'dashboard-pro') {
+    return (
+      <Card className="game-card status-owned">
+        <div className="flex items-center gap-3">
+          <span className="flex-shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: '#10b981' }} title="Owned" />
+          {image('w-8 h-10 rounded flex-shrink-0')}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="font-medium text-sm break-words">{item.name}</h3>
+                <div className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
+                  <span className="font-mono">{platformName}</span> · {kind} · Quantity: {item.quantity}
+                  {price && <> · {price}</>}
+                </div>
+                {item.serial && <p className="text-xs mt-0.5 break-all text-muted-foreground">Serial number: {item.serial}</p>}
+                {item.notes && <p className="text-xs mt-0.5 italic whitespace-pre-wrap break-words text-muted-foreground">{item.notes}</p>}
+              </div>
+              {actions('flex items-center gap-1 flex-shrink-0', 'h-6 w-6', 11)}
+            </div>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  if (theme === 'retro-collector') {
+    return (
+      <Card className="p-5 game-card status-owned" style={{ fontFamily: 'Georgia, serif' }}>
+        <div className="flex items-start justify-between gap-4">
+          {image('w-12 h-16 rounded-sm flex-shrink-0', true)}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-2" style={{ borderBottom: '1px dashed #c5a572', paddingBottom: '8px' }}>
+              {platformLogo && <PlatformLogo platform={item.platform} size="sm" logoUrl={platformLogo} />}
+              <span className="text-xs uppercase tracking-widest font-bold break-words" style={{ color: 'var(--muted-foreground)', fontFamily: 'ui-monospace, monospace' }}>{platformName}</span>
+            </div>
+            <h3 className="font-bold text-base mb-3 leading-snug tracking-tight break-words">{item.name}</h3>
+            <div className="flex flex-wrap gap-2 mb-3">
+              <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5"
+                style={{ border: '2px solid #166534', color: '#166534', borderRadius: '2px', fontFamily: 'ui-monospace, monospace' }}>● OWNED</span>
+            </div>
+            <div className="text-sm space-y-0.5" style={{ color: 'var(--muted-foreground)' }}>
+              <p>{kind} · Quantity: {item.quantity}</p>
+              {item.serial && <p className="break-all">Serial number — {item.serial}</p>}
+              {price && <p>Purchase — <strong>{price}</strong></p>}
+              {item.notes && <p className="mt-2 text-xs italic whitespace-pre-wrap break-words">"{item.notes}"</p>}
+            </div>
+          </div>
+          {actions('flex flex-col gap-1 flex-shrink-0', 'h-7 w-7', 13, true)}
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-6 game-card status-owned">
+      <div className="flex items-start justify-between gap-4">
+        {image('w-12 h-16 rounded flex-shrink-0')}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-3">
+            {platformLogo && <PlatformLogo platform={item.platform} size="sm" logoUrl={platformLogo} />}
+            <span className="text-xs text-muted-foreground font-medium break-words">{platformName}</span>
+          </div>
+          <h3 className="font-semibold text-base mb-3 leading-snug break-words">{item.name}</h3>
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            <Badge className="bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white">Owned</Badge>
+          </div>
+          <div className="text-sm text-muted-foreground space-y-0.5">
+            <p>{kind} · Quantity: {item.quantity}</p>
+            {item.serial && <p className="break-all">Serial number: {item.serial}</p>}
+            {price && <p>Paid: <span className="text-foreground font-medium">{price}</span></p>}
+            {item.notes && <p className="mt-2 text-xs italic whitespace-pre-wrap break-words">{item.notes}</p>}
+          </div>
+        </div>
+        {actions('flex gap-1.5 flex-shrink-0', 'h-8 w-8', 14)}
+      </div>
+    </Card>
+  );
+}
