@@ -243,7 +243,10 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
                       {formData.acquisitionDate ? format(parseISO(formData.acquisitionDate), 'PPP') : 'Pick a date'}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
+                  <PopoverContent
+                    className="w-auto max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-0"
+                    collisionPadding={8}
+                  >
                     <Calendar
                       mode="single"
                       selected={formData.acquisitionDate ? parseISO(formData.acquisitionDate) : undefined}

@@ -117,9 +117,20 @@ test('calendar renders a seven-column date grid with functional navigation contr
   }));
   assert.match(markup, /December 2026/);
   assert.equal((markup.match(/scope="col"/g) || []).length, 7);
+  assert.match(markup, /class="flex flex-col gap-2 w-\[252px\]"/);
   assert.match(markup, /<table[^>]*class="[^"]*table-fixed/);
   assert.match(markup, /<button[^>]*aria-label="Go to the Previous Month"/);
   assert.match(markup, /<button[^>]*aria-label="Go to the Next Month"/);
   assert.match(markup, /<td[^>]*aria-selected="true"[^>]*data-day="2026-12-13"/);
   assert.match(markup, /\[&amp;&gt;button\]:bg-primary/);
+});
+
+test('calendar reserves an extra column when week numbers are shown', () => {
+  const markup = renderToStaticMarkup(React.createElement(Calendar, {
+    mode: 'single',
+    defaultMonth: new Date(2026, 11, 1),
+    showWeekNumber: true,
+  }));
+  assert.match(markup, /class="flex flex-col gap-2 w-\[288px\]"/);
+  assert.equal((markup.match(/scope="col"/g) || []).length, 8);
 });

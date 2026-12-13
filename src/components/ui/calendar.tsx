@@ -16,7 +16,7 @@ function Calendar({
       className={cn("relative p-3", className)}
       classNames={{
         months: "flex flex-col sm:flex-row gap-2",
-        month: "flex flex-col gap-2",
+        month: cn("flex flex-col gap-2", props.showWeekNumber ? "w-[288px]" : "w-[252px]"),
         month_caption: "flex h-9 items-center justify-center px-10",
         caption_label: "text-sm font-medium",
         nav: "absolute inset-x-3 top-3 flex h-9 items-center justify-between",
