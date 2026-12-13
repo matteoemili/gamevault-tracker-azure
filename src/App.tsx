@@ -185,6 +185,11 @@ function App() {
     hardwareSaving: hardware.saving,
     onImportHardware: hardware.importItems,
   };
+  const addGameButton = (
+    <Button className="ml-auto shrink-0" onClick={handleAddNew}>
+      <Plus size={16} className="mr-1.5" /> Add Game
+    </Button>
+  );
 
   const gridClass = theme === 'dashboard-pro'
     ? 'grid grid-cols-1 lg:grid-cols-2 gap-2'
@@ -233,13 +238,16 @@ function App() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-wrap gap-1.5 mt-3">
-              {[{ id: 'all', name: 'ALL' }, ...catList.map(c => ({ id: c.id, name: c.name.toUpperCase() }))].map(p => (
-                <Button key={p.id} variant={platformFilter === p.id ? 'default' : 'outline'} onClick={() => setPlatformFilter(p.id as Platform | 'all')} size="sm"
-                  className="font-mono text-xs h-7 px-3">
-                  [{p.name}] ({platformCounts[p.id] ?? 0})
-                </Button>
-              ))}
+            <div className="mt-3 flex items-start gap-3">
+              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                {[{ id: 'all', name: 'ALL' }, ...catList.map(c => ({ id: c.id, name: c.name.toUpperCase() }))].map(p => (
+                  <Button key={p.id} variant={platformFilter === p.id ? 'default' : 'outline'} onClick={() => setPlatformFilter(p.id as Platform | 'all')} size="sm"
+                    className="font-mono text-xs h-7 px-3">
+                    [{p.name}] ({platformCounts[p.id] ?? 0})
+                  </Button>
+                ))}
+              </div>
+              {addGameButton}
             </div>
             </>}
           </div>
@@ -285,14 +293,17 @@ function App() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-wrap gap-2 mt-4">
-              {[{ id: 'all', name: 'All' }, ...catList].map(p => (
-                <Button key={'id' in p ? p.id : ''} variant={platformFilter === ('id' in p ? p.id : '') ? 'default' : 'ghost'}
-                  onClick={() => setPlatformFilter(('id' in p ? p.id : 'all') as Platform | 'all')} size="sm"
-                  className="rounded-full text-xs h-7 px-4">
-                  {'name' in p ? p.name : 'All'} {platformCounts[('id' in p ? p.id : 'all')] ?? 0}
-                </Button>
-              ))}
+            <div className="mt-4 flex items-start gap-3">
+              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                {[{ id: 'all', name: 'All' }, ...catList].map(p => (
+                  <Button key={'id' in p ? p.id : ''} variant={platformFilter === ('id' in p ? p.id : '') ? 'default' : 'ghost'}
+                    onClick={() => setPlatformFilter(('id' in p ? p.id : 'all') as Platform | 'all')} size="sm"
+                    className="rounded-full text-xs h-7 px-4">
+                    {'name' in p ? p.name : 'All'} {platformCounts[('id' in p ? p.id : 'all')] ?? 0}
+                  </Button>
+                ))}
+              </div>
+              {addGameButton}
             </div>
             </>}
           </div>
@@ -347,15 +358,18 @@ function App() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-wrap gap-2 mt-3">
-              <Button variant={platformFilter === 'all' ? 'default' : 'outline'} onClick={() => setPlatformFilter('all')} size="sm">
-                All ({platformCounts.all})
-              </Button>
-              {catList.map(c => (
-                <Button key={c.id} variant={platformFilter === c.id ? 'default' : 'outline'} onClick={() => setPlatformFilter(c.id as Platform)} size="sm">
-                  {c.name} ({platformCounts[c.id] || 0})
+            <div className="mt-3 flex items-start gap-3">
+              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                <Button variant={platformFilter === 'all' ? 'default' : 'outline'} onClick={() => setPlatformFilter('all')} size="sm">
+                  All ({platformCounts.all})
                 </Button>
-              ))}
+                {catList.map(c => (
+                  <Button key={c.id} variant={platformFilter === c.id ? 'default' : 'outline'} onClick={() => setPlatformFilter(c.id as Platform)} size="sm">
+                    {c.name} ({platformCounts[c.id] || 0})
+                  </Button>
+                ))}
+              </div>
+              {addGameButton}
             </div>
             </>}
           </div>
@@ -406,13 +420,16 @@ function App() {
                     <SelectItem value="priority">Priority</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="mt-2 flex items-center gap-2">
                 <Select value={platformFilter} onValueChange={v => setPlatformFilter(v as Platform | 'all')}>
-                  <SelectTrigger className="w-full sm:w-36 h-7 text-xs"><SelectValue placeholder="Platform" /></SelectTrigger>
+                  <SelectTrigger className="min-w-0 flex-1 sm:w-36 sm:flex-none h-7 text-xs"><SelectValue placeholder="Platform" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All platforms</SelectItem>
                     {catList.map(c => <SelectItem key={c.id} value={c.id}>{c.name} ({platformCounts[c.id] || 0})</SelectItem>)}
                   </SelectContent>
                 </Select>
+                {addGameButton}
               </div>
             </div>
           </div>}
@@ -424,9 +441,6 @@ function App() {
         paddingTop: '24px',
         paddingBottom: '48px',
       }}>
-        <div className="mb-4 flex justify-end">
-          <Button onClick={handleAddNew}><Plus size={16} className="mr-1.5" /> Add Game</Button>
-        </div>
         {emptyCategory ? (
           <EmptyCategoryState
             platformId={emptyCategory.id}
