@@ -145,6 +145,12 @@ run_duplicate_case "duplicate requested origin" \
 run_case "modern wildcard origin" \
   '[{"allowedOrigins":["*"]}]' \
   "https://app.example.com" 0
+run_case "comma-separated existing origin" \
+  '[{"allowedOrigins":"http://localhost:5173,https://app.example.com"}]' \
+  "https://app.example.com" 0
+run_case "string wildcard origin" \
+  '[{"AllowedOrigins":"*"}]' \
+  "https://app.example.com" 0
 
 # Stale generated hostnames are pruned, keeping other and explicitly kept
 # origins, so the rule count stays below Azure's limit.
@@ -168,6 +174,56 @@ if MOCK_CORS_RESPONSE="$STALE_RULES" MOCK_AZ_CALLS="$AZ_CALLS" PATH="$MOCK_BIN:$
   fi
 else
   fail "prune: helper exited non-zero: $(cat "$TMP_DIR/stderr")"
+fi
+
+# Azure CLI can serialize CORS lists as comma-separated strings.
+STRING_RULES='[{"allowedOrigins":"http://localhost:5173,https://keep.azurestaticapps.net,https://old.azurestaticapps.net","allowedMethods":"GET,MERGE","allowedHeaders":"*,x-test","exposedHeaders":"*","maxAgeInSeconds":0},{"AllowedOrigins":"https://new.azurestaticapps.net","AllowedMethods":"GET","AllowedHeaders":"*","ExposedHeaders":"*","MaxAgeInSeconds":3600}]'
+: >"$AZ_CALLS"
+if MOCK_CORS_RESPONSE="$STRING_RULES" MOCK_AZ_CALLS="$AZ_CALLS" PATH="$MOCK_BIN:$PATH" \
+  "$CLI" --storage-account-name mockstorage --resource-group mock-rg \
+  --subscription-id mock-sub --origin "https://new.azurestaticapps.net" \
+  --prune-suffix ".azurestaticapps.net" --keep-origin "https://keep.azurestaticapps.net" \
+  >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"; then
+  if [ "$(grep -c '^cors clear' "$AZ_CALLS")" -ne 1 ] || [ "$(grep -c '^cors add' "$AZ_CALLS")" -ne 2 ]; then
+    fail "string prune: expected one clear and two restored rules: $(cat "$AZ_CALLS")"
+  elif grep -q 'old.azurestaticapps.net' "$AZ_CALLS"; then
+    fail "string prune: stale origin was restored"
+  elif ! grep -Fq -- '--methods GET MERGE --origins http://localhost:5173 https://keep.azurestaticapps.net --allowed-headers * x-test --exposed-headers * --max-age 0' "$AZ_CALLS"; then
+    fail "string prune: retained rule properties changed: $(cat "$AZ_CALLS")"
+  elif [ "$(grep -c 'https://new.azurestaticapps.net' "$AZ_CALLS")" -ne 1 ]; then
+    fail "string prune: existing requested origin was not preserved idempotently"
+  else
+    pass "string prune: retained rules restored and requested origin skipped"
+  fi
+else
+  fail "string prune: helper exited non-zero: $(cat "$TMP_DIR/stderr")"
+fi
+
+: >"$AZ_CALLS"
+if MOCK_CORS_RESPONSE='[{"allowedOrigins":"http://localhost:5173,https://old.azurestaticapps.net","allowedMethods":"GET","allowedHeaders":"","exposedHeaders":"","maxAgeInSeconds":60}]' \
+  MOCK_AZ_CALLS="$AZ_CALLS" PATH="$MOCK_BIN:$PATH" \
+  "$CLI" --storage-account-name mockstorage --resource-group mock-rg \
+  --subscription-id mock-sub --origin "https://new.azurestaticapps.net" \
+  --prune-suffix ".azurestaticapps.net" >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"; then
+  if grep -Fq -- '--methods GET --origins http://localhost:5173 --max-age 60' "$AZ_CALLS"; then
+    pass "empty header lists: retained rule restored"
+  else
+    fail "empty header lists: retained rule changed: $(cat "$AZ_CALLS")"
+  fi
+else
+  fail "empty header lists: helper exited non-zero: $(cat "$TMP_DIR/stderr")"
+fi
+
+: >"$AZ_CALLS"
+if MOCK_CORS_RESPONSE='[{"allowedOrigins":42}]' MOCK_AZ_CALLS="$AZ_CALLS" PATH="$MOCK_BIN:$PATH" \
+  "$CLI" --storage-account-name mockstorage --resource-group mock-rg \
+  --subscription-id mock-sub --origin "https://new.azurestaticapps.net" \
+  --prune-suffix ".azurestaticapps.net" >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"; then
+  fail "invalid CORS list: helper should fail"
+elif [ -s "$AZ_CALLS" ]; then
+  fail "invalid CORS list: helper must not mutate rules"
+else
+  pass "invalid CORS list: helper fails without mutation"
 fi
 
 if [ "$FAILURES" -gt 0 ]; then

@@ -105,21 +105,29 @@ EXISTING_RULES_JSON=$(az storage cors list \
   -o json 2>/dev/null)
 [ -n "$EXISTING_RULES_JSON" ] || EXISTING_RULES_JSON="[]"
 
+# Azure CLI may return comma-separated strings or arrays for CORS lists.
+EXISTING_RULES_JSON=$(echo "$EXISTING_RULES_JSON" | jq -c '
+  def list:
+    if type == "string" then
+      if length == 0 then [] else split(",") end
+    elif type == "array" and all(.[]; type == "string") then .
+    else error("invalid CORS list") end;
+  map({
+    allowedOrigins: ((.allowedOrigins // .AllowedOrigins // []) | list),
+    allowedMethods: ((.allowedMethods // .AllowedMethods // []) | list),
+    allowedHeaders: ((.allowedHeaders // .AllowedHeaders // []) | list),
+    exposedHeaders: ((.exposedHeaders // .ExposedHeaders // []) | list),
+    maxAgeInSeconds: (.maxAgeInSeconds // .MaxAgeInSeconds // 3600)
+  })') || die "unable to evaluate CORS rules"
+
 prune_stale_origins() {
   kept_rules_json=$(echo "$EXISTING_RULES_JSON" | jq -c \
     --arg suffix "$PRUNE_SUFFIX" --arg keep "$ORIGINS $KEEP_ORIGINS" '
     ($keep | split(" ") | map(select(length > 0))) as $k
-    | map({
-        allowedOrigins: (.allowedOrigins // .AllowedOrigins // []),
-        allowedMethods: (.allowedMethods // .AllowedMethods // []),
-        allowedHeaders: (.allowedHeaders // .AllowedHeaders // []),
-        exposedHeaders: (.exposedHeaders // .ExposedHeaders // []),
-        maxAgeInSeconds: (.maxAgeInSeconds // .MaxAgeInSeconds // 3600)
-      })
     | map(.allowedOrigins |= map(select(. as $o | ($k | index($o)) != null or ($o | endswith($suffix) | not))))
     | map(select(.allowedOrigins | length > 0))') || die "unable to evaluate CORS rules for pruning"
 
-  current_origins=$(echo "$EXISTING_RULES_JSON" | jq -c '[.[] | (.allowedOrigins // .AllowedOrigins // [])[]] | sort')
+  current_origins=$(echo "$EXISTING_RULES_JSON" | jq -c '[.[].allowedOrigins[]] | sort')
   kept_origins=$(echo "$kept_rules_json" | jq -c '[.[].allowedOrigins[]] | sort')
   [ "$current_origins" != "$kept_origins" ] || return 0
 
@@ -140,18 +148,19 @@ prune_stale_origins() {
   i=0
   while [ "$i" -lt "$rule_count" ]; do
     rule=$(echo "$kept_rules_json" | jq -c ".[$i]")
-    methods=$(echo "$rule" | jq -r '.allowedMethods | join(" ")')
-    origins=$(echo "$rule" | jq -r '.allowedOrigins | join(" ")')
-    headers=$(echo "$rule" | jq -r '.allowedHeaders | join(" ")')
-    exposed=$(echo "$rule" | jq -r '.exposedHeaders | join(" ")')
+    read -r -a methods <<< "$(echo "$rule" | jq -r '.allowedMethods | join(" ")')"
+    read -r -a origins <<< "$(echo "$rule" | jq -r '.allowedOrigins | join(" ")')"
+    read -r -a headers <<< "$(echo "$rule" | jq -r '.allowedHeaders | join(" ")')"
+    read -r -a exposed <<< "$(echo "$rule" | jq -r '.exposedHeaders | join(" ")')"
     max_age=$(echo "$rule" | jq -r '.maxAgeInSeconds')
-    # shellcheck disable=SC2086
+    header_args=()
+    [ "${#headers[@]}" -eq 0 ] || header_args+=(--allowed-headers "${headers[@]}")
+    [ "${#exposed[@]}" -eq 0 ] || header_args+=(--exposed-headers "${exposed[@]}")
     az storage cors add \
       --services "$SERVICES" \
-      --methods $methods \
-      --origins $origins \
-      ${headers:+--allowed-headers $headers} \
-      ${exposed:+--exposed-headers $exposed} \
+      --methods "${methods[@]}" \
+      --origins "${origins[@]}" \
+      "${header_args[@]}" \
       --max-age "$max_age" \
       --account-name "$STORAGE_ACCOUNT_NAME" \
       --account-key "$ACCOUNT_KEY" \
@@ -168,7 +177,7 @@ fi
 origin_already_present() {
   target_origin="$1"
   if echo "$EXISTING_RULES_JSON" | jq -e --arg o "$target_origin" \
-    '[.[] | ((.allowedOrigins // []) + (.AllowedOrigins // []))[]] |
+    '[.[].allowedOrigins[]] |
       any(. == $o or . == "*")' >/dev/null 2>&1; then
     return 0
   fi
