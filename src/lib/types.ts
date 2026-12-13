@@ -19,6 +19,15 @@ export interface Game {
   notes?: string;
 }
 
+export interface Hardware {
+  id: string;
+  name: string;
+  platform: Platform;
+  kind: 'console' | 'accessory';
+  quantity: number;
+  notes?: string;
+}
+
 export const PLATFORM_LOGOS: Record<string, string> = {
   PS1: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Playstation_logo_colour.svg',
   PS2: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/PlayStation_2_logo.svg/500px-PlayStation_2_logo.svg.png',

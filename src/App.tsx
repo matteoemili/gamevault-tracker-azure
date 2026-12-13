@@ -1,12 +1,14 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { isValid } from 'date-fns';
 import { useAzureTableList } from '@/hooks/use-azure-table';
+import { useHardware } from '@/hooks/use-hardware';
 import { getAzureConfig } from '@/lib/azure-config';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Game, Platform } from '@/lib/types';
 import { GameCard } from '@/components/GameCard';
+import { HardwareCollection } from '@/components/HardwareCollection';
 import { EmptyCategoryState } from '@/components/EmptyCategoryState';
 import { GameDialog } from '@/components/GameDialog';
 import { ImportExportMenu } from '@/components/ImportExportMenu';
@@ -25,7 +27,9 @@ function App() {
   const azureConfig = getAzureConfig();
   const { theme } = useTheme();
   const [games, setGames, gamesLoading] = useAzureTableList<Game>(azureConfig.tables.games, []);
-  const [categories, setCategories, categoriesLoading] = useAzureTableList<PlatformCategory>(azureConfig.tables.categories, DEFAULT_CATEGORIES);
+  const [categories, setCategories, categoriesLoading, categoriesError] = useAzureTableList<PlatformCategory>(azureConfig.tables.categories, DEFAULT_CATEGORIES);
+  const hardware = useHardware(azureConfig);
+  const [collection, setCollection] = useState<'games' | 'hardware'>('games');
   const [searchQuery, setSearchQuery] = useState('');
   const [platformFilter, setPlatformFilter] = useState<Platform | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -181,9 +185,17 @@ function App() {
     : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4';  return (
     <div className="min-h-screen bg-background">
       <Toaster />
+      <nav aria-label="Collection" className="border-b border-border">
+        <div className="container mx-auto flex max-w-7xl gap-2 px-4 py-2">
+          <Button size="sm" variant={collection === 'games' ? 'default' : 'ghost'}
+            aria-pressed={collection === 'games'} onClick={() => setCollection('games')}>Games</Button>
+          <Button size="sm" variant={collection === 'hardware' ? 'default' : 'ghost'}
+            aria-pressed={collection === 'hardware'} onClick={() => setCollection('hardware')}>Hardware</Button>
+        </div>
+      </nav>
 
       {/* ── NEON ARCADE HEADER ── */}
-      {theme === 'neon-arcade' && (
+      {collection === 'games' && theme === 'neon-arcade' && (
         <header style={{ borderBottom: '1px solid rgba(167,139,250,0.2)', background: 'rgba(15,13,26,0.95)', backdropFilter: 'blur(8px)' }}>
           <div className="container mx-auto px-4 py-5 max-w-7xl">
             <div className="flex items-center justify-between mb-4">
@@ -239,7 +251,7 @@ function App() {
       )}
 
       {/* ── CLEAN MINIMAL HEADER ── */}
-      {theme === 'clean-minimal' && (
+      {collection === 'games' && theme === 'clean-minimal' && (
         <header style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="container mx-auto px-6 py-6 max-w-7xl">
             <div className="flex items-end justify-between mb-6">
@@ -291,7 +303,7 @@ function App() {
       )}
 
       {/* ── RETRO COLLECTOR HEADER ── */}
-      {theme === 'retro-collector' && (
+      {collection === 'games' && theme === 'retro-collector' && (
         <header style={{ background: '#f5edd8', borderBottom: '3px double #c5a572' }}>
           <div className="container mx-auto px-6 py-6 max-w-7xl">
             <div className="text-center mb-5" style={{ borderBottom: '1px dashed #c5a572', paddingBottom: '16px' }}>
@@ -355,7 +367,7 @@ function App() {
       )}
 
       {/* ── DASHBOARD PRO HEADER ── */}
-      {theme === 'dashboard-pro' && (
+      {collection === 'games' && theme === 'dashboard-pro' && (
         <header style={{ borderBottom: '1px solid var(--border)', background: 'var(--background)' }}>
           <div className="container mx-auto px-4 py-3 max-w-7xl">
             <div className="flex items-center justify-between">
@@ -415,7 +427,7 @@ function App() {
       )}
 
       {/* ── MAIN CONTENT ── */}
-      <main className="container mx-auto px-4 max-w-7xl" style={{
+      {collection === 'games' ? <main className="container mx-auto px-4 max-w-7xl" style={{
         paddingTop: '24px',
         paddingBottom: '48px',
       }}>
@@ -465,7 +477,20 @@ function App() {
             ))}
           </div>
         )}
-      </main>
+      </main> : (
+        <HardwareCollection
+          categories={catList}
+          platform={platformFilter}
+          onPlatformChange={setPlatformFilter}
+          items={hardware.items}
+          loading={hardware.loading || categoriesLoading}
+          loadError={categoriesError ? `Could not load categories: ${categoriesError.message}` : hardware.loadError}
+          saving={hardware.saving}
+          onRetry={categoriesError ? () => window.location.reload() : hardware.retry}
+          onSave={hardware.save}
+          onDelete={hardware.remove}
+        />
+      )}
 
       <GameDialog open={dialogOpen} onOpenChange={handleDialogClose} onSave={handleSaveGame} game={editingGame} categories={catList} initialPlatform={platformFilter === 'all' ? undefined : platformFilter} />
     </div>

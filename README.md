@@ -22,13 +22,17 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed multi-instance deployment inst
 ## Features
 
 - 📚 **Collection Management**: Track games you own and games on your wishlist
+- 🎮 **Hardware Collection**: Track owned consoles and accessories by platform, including quantities and notes
 - 🎯 **Priority System**: Mark high-priority games you want to acquire
 - 💰 **Price Tracking**: Set target prices and track actual purchase prices
 - 🏷️ **Categories**: Organize games by platform (PlayStation, PC, etc.)
 - 📊 **Filtering**: Filter by platform, ownership status, and priority
 - 🔍 **Search**: Quickly find games in your collection
-- 📤 **Import/Export**: Backup and restore your collection data
+- 📤 **Import/Export**: Backup and restore your game collection
 - ☁️ **Cloud Storage**: Data stored in Azure Table Storage for access anywhere
+
+Hardware is stored separately from games in the existing Azure games table.
+The game CSV import/export does not include hardware.
 
 ## Technology Stack
 
