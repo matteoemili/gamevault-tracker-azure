@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Game, Platform } from '@/lib/types';
 import { PlatformCategory } from './CategoryDialog';
 import { Calendar as CalendarIcon } from '@phosphor-icons/react';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 interface GameDialogProps {
   open: boolean;
@@ -240,13 +240,17 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
                       className="justify-start text-left font-normal"
                     >
                       <CalendarIcon className="mr-2" />
-                      {formData.acquisitionDate ? format(new Date(formData.acquisitionDate), 'PPP') : 'Pick a date'}
+                      {formData.acquisitionDate ? format(parseISO(formData.acquisitionDate), 'PPP') : 'Pick a date'}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
+                  <PopoverContent
+                    className="w-auto max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-0"
+                    collisionPadding={8}
+                  >
                     <Calendar
                       mode="single"
-                      selected={formData.acquisitionDate ? new Date(formData.acquisitionDate) : undefined}
+                      selected={formData.acquisitionDate ? parseISO(formData.acquisitionDate) : undefined}
+                      defaultMonth={formData.acquisitionDate ? parseISO(formData.acquisitionDate) : undefined}
                       onSelect={handleDateSelect}
                       initialFocus
                     />

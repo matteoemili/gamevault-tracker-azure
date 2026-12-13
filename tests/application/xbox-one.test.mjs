@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 let server;
 let categories;
@@ -9,6 +11,7 @@ let types;
 let suggestions;
 let csv;
 let covers;
+let Calendar;
 
 before(async () => {
   server = await createServer({
@@ -19,12 +22,13 @@ before(async () => {
     },
     server: { middlewareMode: true },
   });
-  [categories, types, suggestions, csv, covers] = await Promise.all([
+  [categories, types, suggestions, csv, covers, { Calendar }] = await Promise.all([
     server.ssrLoadModule('/src/lib/categories.ts'),
     server.ssrLoadModule('/src/lib/types.ts'),
     server.ssrLoadModule('/src/lib/platform-suggestions.ts'),
     server.ssrLoadModule('/src/lib/csv.ts'),
     server.ssrLoadModule('/src/lib/covers.ts'),
+    server.ssrLoadModule('/src/components/ui/calendar.tsx'),
   ]);
 });
 
@@ -102,4 +106,31 @@ test('CSV rejects invalid custom cover URLs', () => {
   const result = csv.parseCSV('Name,Platform,Cover URL\nExample,PS1,not-a-url', ['PS1']);
   assert.equal(result.games.length, 0);
   assert.match(result.errors[0], /Cover URL/);
+});
+
+test('calendar renders a seven-column date grid with functional navigation controls', () => {
+  const selected = new Date(2026, 11, 13);
+  const markup = renderToStaticMarkup(React.createElement(Calendar, {
+    mode: 'single',
+    selected,
+    defaultMonth: selected,
+  }));
+  assert.match(markup, /December 2026/);
+  assert.equal((markup.match(/scope="col"/g) || []).length, 7);
+  assert.match(markup, /class="flex flex-col gap-2 w-\[252px\]"/);
+  assert.match(markup, /<table[^>]*class="[^"]*table-fixed/);
+  assert.match(markup, /<button[^>]*aria-label="Go to the Previous Month"/);
+  assert.match(markup, /<button[^>]*aria-label="Go to the Next Month"/);
+  assert.match(markup, /<td[^>]*aria-selected="true"[^>]*data-day="2026-12-13"/);
+  assert.match(markup, /\[&amp;&gt;button\]:bg-primary/);
+});
+
+test('calendar reserves an extra column when week numbers are shown', () => {
+  const markup = renderToStaticMarkup(React.createElement(Calendar, {
+    mode: 'single',
+    defaultMonth: new Date(2026, 11, 1),
+    showWeekNumber: true,
+  }));
+  assert.match(markup, /class="flex flex-col gap-2 w-\[288px\]"/);
+  assert.equal((markup.match(/scope="col"/g) || []).length, 8);
 });
