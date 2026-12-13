@@ -49,6 +49,7 @@ export function GameDetailModal({ game, onClose, categories }: GameDetailModalPr
             <CoverImage
               platform={game.platform}
               serial={game.serial}
+              coverUrl={game.coverUrl}
               alt={`${game.name} cover`}
               className="w-full rounded shadow-lg"
               style={{ objectFit: 'contain', maxHeight: '280px' }}

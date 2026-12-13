@@ -74,3 +74,32 @@ test('Xbox One uses placeholder covers without affecting supported serial lookup
   assert.equal(covers.buildCoverUrl('PS1', 'sces00001'),
     'https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/SCES-00001.jpg');
 });
+
+test('custom covers take precedence and preserve automatic and placeholder fallbacks', () => {
+  const automatic = covers.buildCoverUrl('PS1', 'sces00001');
+  const custom = 'https://example.com/cover.jpg';
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [custom, automatic]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001'), [automatic]);
+  assert.deepEqual(covers.coverCandidates('PC', undefined, custom), [custom]);
+  assert.deepEqual(covers.coverCandidates('PC'), []);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', automatic), [automatic]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', 'javascript:alert(1)'), [automatic]);
+});
+
+test('CSV preserves custom cover URLs and remains compatible with older files', () => {
+  const url = 'https://example.com/cover.jpg?size=large,small';
+  const game = { id: '1', name: 'Example', platform: 'PS1', acquired: false, coverUrl: url };
+  const result = csv.parseCSV(csv.exportGamesToCSV([game]), ['PS1']);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.games[0].coverUrl, url);
+
+  const old = csv.parseCSV('Name,Platform,Acquired\nExample,PS1,No', ['PS1']);
+  assert.deepEqual(old.errors, []);
+  assert.equal(old.games[0].coverUrl, undefined);
+});
+
+test('CSV rejects invalid custom cover URLs', () => {
+  const result = csv.parseCSV('Name,Platform,Cover URL\nExample,PS1,not-a-url', ['PS1']);
+  assert.equal(result.games.length, 0);
+  assert.match(result.errors[0], /Cover URL/);
+});
