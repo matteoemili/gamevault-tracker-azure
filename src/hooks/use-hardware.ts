@@ -54,5 +54,22 @@ export function useHardware(config: AzureConfig) {
     }
   }, [repository]);
 
-  return { items, loading, loadError, saving, save, remove, retry: () => setAttempt(value => value + 1) };
+  const importItems = useCallback(async (incoming: Hardware[]): Promise<{ saved: number; error?: string }> => {
+    setSaving(true);
+    let saved = 0;
+    try {
+      for (const item of incoming) {
+        await repository.save(item);
+        saved++;
+        setItems(current => [...current.filter(existing => existing.id !== item.id), item]);
+      }
+      return { saved };
+    } catch (error) {
+      return { saved, error: error instanceof Error ? error.message : 'Unable to save hardware.' };
+    } finally {
+      setSaving(false);
+    }
+  }, [repository]);
+
+  return { items, loading, loadError, saving, save, remove, importItems, retry: () => setAttempt(value => value + 1) };
 }

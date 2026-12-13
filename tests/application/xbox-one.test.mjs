@@ -103,6 +103,36 @@ test('hardware CSV exports all details and escapes special characters', () => {
   assert.equal(csv.exportHardwareToCSV([]), 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes');
 });
 
+test('hardware CSV imports exported records including multiline fields and removed platforms', () => {
+  const items = [
+    { id: '1', name: 'Controller, "special"', platform: 'PS2', kind: 'accessory', quantity: 2,
+      serial: 'A,B', purchasePrice: 0, coverUrl: 'https://example.com/image.jpg',
+      notes: 'First line\r\nSecond line' },
+    { id: '2', name: 'Console', platform: 'REMOVED', kind: 'console', quantity: 1, purchasePrice: 1e-7 },
+  ];
+  const result = csv.parseHardwareCSV('\uFEFF' + csv.exportHardwareToCSV(items));
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.items.map(({ id, ...item }) => Object.fromEntries(
+    Object.entries(item).filter(([, value]) => value !== undefined)
+  )), items.map(({ id, ...item }) => item));
+  assert.notEqual(result.items[0].id, result.items[1].id);
+  const reordered = csv.parseHardwareCSV('Quantity,Type,Platform,Name\r\n1,CONSOLE,PS1,Example\r\n');
+  assert.deepEqual(reordered.errors, []);
+  assert.equal(reordered.items[0].name, 'Example');
+  assert.equal(reordered.items[0].kind, 'console');
+});
+
+test('hardware CSV reports invalid headers, rows, and malformed quoting', () => {
+  assert.match(csv.parseHardwareCSV('Name,Platform\nA,PS1').errors.join(' '), /Missing required column: type/);
+  assert.match(csv.parseHardwareCSV('Name,Name,Platform,Type,Quantity\nA,B,PS1,console,1').errors.join(' '), /Duplicate column/);
+  const result = csv.parseHardwareCSV('Name,Platform,Type,Quantity,Purchase Price,Image URL\n' +
+    'Bad,PS1,other,0,-1,javascript:alert(1)\nGood,PS2,console,1,,');
+  assert.equal(result.items.length, 1);
+  assert.match(result.errors[0], /Line 2:.*type.*quantity.*purchase price.*image URL/);
+  assert.match(csv.parseHardwareCSV('Name,Platform,Type,Quantity\n"Unclosed,PS1,console,1').errors[0], /unterminated/);
+  assert.match(csv.parseHardwareCSV('Name,Platform,Type,Quantity\n"Bad"x,PS1,console,1').errors[0], /malformed/);
+});
+
 test('CSV preserves custom cover URLs and remains compatible with older files', () => {
   const url = 'https://example.com/cover.jpg?size=large,small';
   const game = { id: '1', name: 'Example', platform: 'PS1', acquired: false, coverUrl: url };

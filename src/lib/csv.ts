@@ -67,6 +67,110 @@ export function exportHardwareToCSV(items: Hardware[]): string {
   return [HARDWARE_CSV_HEADERS.join(','), ...rows].join('\n');
 }
 
+export function parseHardwareCSV(content: string): { items: Hardware[]; errors: string[] } {
+  const parsed = parseHardwareRecords(content.replace(/^\uFEFF/, ''));
+  if ('error' in parsed) return { items: [], errors: [parsed.error] };
+  const [header, ...records] = parsed.records;
+  if (!header) return { items: [], errors: ['CSV file is empty.'] };
+
+  const columns = new Map<string, number>();
+  const errors: string[] = [];
+  header.values.forEach((value, index) => {
+    const name = value.trim().toLowerCase();
+    if (columns.has(name)) errors.push(`Duplicate column: ${value}.`);
+    columns.set(name, index);
+  });
+  for (const name of ['name', 'platform', 'type', 'quantity']) {
+    if (!columns.has(name)) errors.push(`Missing required column: ${name}.`);
+  }
+  if (errors.length) return { items: [], errors };
+
+  const items: Hardware[] = [];
+  for (const record of records) {
+    const get = (name: string) => record.values[columns.get(name) ?? -1] ?? '';
+    const name = get('name').trim();
+    const platform = get('platform').trim();
+    const kind = get('type').trim().toLowerCase();
+    const quantityText = get('quantity').trim();
+    const quantity = Number(quantityText);
+    const priceText = get('purchase price').trim();
+    const purchasePrice = priceText ? Number(priceText) : undefined;
+    const coverUrl = get('image url').trim();
+    const rowErrors: string[] = [];
+    if (!name) rowErrors.push('name is required');
+    if (!platform) rowErrors.push('platform is required');
+    if (kind !== 'console' && kind !== 'accessory') rowErrors.push('type must be console or accessory');
+    if (!/^\d+$/.test(quantityText) || !Number.isSafeInteger(quantity) || quantity < 1) {
+      rowErrors.push('quantity must be a positive whole number');
+    }
+    if (priceText && (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(priceText) || purchasePrice === undefined || !Number.isFinite(purchasePrice) || purchasePrice < 0)) {
+      rowErrors.push('purchase price must be a non-negative number');
+    }
+    if (coverUrl && !isValidCoverUrl(coverUrl)) rowErrors.push('image URL must be a valid HTTP or HTTPS URL');
+    if (rowErrors.length || (kind !== 'console' && kind !== 'accessory')) {
+      errors.push(`Line ${record.line}: ${rowErrors.join('; ')}.`);
+      continue;
+    }
+    items.push({
+      id: crypto.randomUUID(),
+      name, platform, kind, quantity, purchasePrice,
+      serial: get('serial').trim() || undefined,
+      coverUrl: coverUrl || undefined,
+      notes: get('notes') || undefined,
+    });
+  }
+  return { items, errors };
+}
+
+function parseHardwareRecords(content: string): { records: { values: string[]; line: number }[] } | { error: string } {
+  const records: { values: string[]; line: number }[] = [];
+  let values: string[] = [];
+  let field = '';
+  let state: 'start' | 'unquoted' | 'quoted' | 'closed' = 'start';
+  let line = 1;
+  let recordLine = 1;
+  const finishRecord = () => {
+    values.push(field);
+    if (values.length > 1 || values[0] !== '') records.push({ values, line: recordLine });
+    values = [];
+    field = '';
+    state = 'start';
+  };
+
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i];
+    if (state === 'quoted') {
+      if (char === '"') {
+        if (content[i + 1] === '"') { field += '"'; i++; }
+        else state = 'closed';
+      } else {
+        field += char;
+        if (char === '\n' || (char === '\r' && content[i + 1] !== '\n')) line++;
+      }
+    } else if (char === ',' || char === '\r' || char === '\n') {
+      if (char === ',') {
+        values.push(field);
+        field = '';
+        state = 'start';
+      } else {
+        if (char === '\r' && content[i + 1] === '\n') i++;
+        finishRecord();
+        recordLine = ++line;
+      }
+    } else if (char === '"' && state === 'start') {
+      state = 'quoted';
+    } else if (state === 'closed' || char === '"') {
+      return { error: `Line ${line}: malformed CSV quoting.` };
+    } else {
+      field += char;
+      state = 'unquoted';
+    }
+  }
+  if (state === 'quoted') return { error: `Line ${recordLine}: unterminated quoted field.` };
+  if (field || values.length || state === 'closed') finishRecord();
+  return { records };
+}
+
 export function parseCSV(
   csvContent: string,
   allowedPlatforms: string[]

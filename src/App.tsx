@@ -486,6 +486,7 @@ function App() {
           onRetry={categoriesError ? () => window.location.reload() : hardware.retry}
           onSave={hardware.save}
           onDelete={hardware.remove}
+          onImport={hardware.importItems}
         />
       )}
 
