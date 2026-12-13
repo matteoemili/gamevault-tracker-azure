@@ -10,10 +10,12 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { hardwareSections } from '@/lib/hardware';
+import { isValidCoverUrl } from '@/lib/covers';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
 import { ThemeSelector } from './ThemeSelector';
 import { DarkModeToggle } from './DarkModeToggle';
+import { CoverImage } from './CoverImage';
 
 interface HardwareCollectionProps {
   categories: PlatformCategory[];
@@ -118,11 +120,21 @@ export function HardwareCollection({
                   {matching.map(item => (
                     <Card key={item.id} className="p-4">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                        <CoverImage
+                          platform={item.platform}
+                          coverUrl={item.coverUrl}
+                          alt={`${item.name} image`}
+                          className="h-16 w-12 shrink-0 rounded"
+                          style={{ objectFit: 'contain' }}
+                        />
+                        <div className="min-w-0 flex-1">
                           <h3 className="font-semibold break-words">{item.name}</h3>
                           <p className="text-sm text-muted-foreground">
                             {item.kind === 'console' ? 'Console' : 'Accessory'} · Quantity: {item.quantity}
                           </p>
+                          {item.purchasePrice != null && (
+                            <p className="text-sm text-muted-foreground">Paid: £{item.purchasePrice.toFixed(2)}</p>
+                          )}
                           {item.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.notes}</p>}
                         </div>
                         <div className="flex shrink-0 gap-1">
@@ -181,13 +193,22 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
   const [platform, setPlatform] = useState(item?.platform ?? initialPlatform);
   const [kind, setKind] = useState<Hardware['kind']>(item?.kind ?? 'console');
   const [quantity, setQuantity] = useState(String(item?.quantity ?? 1));
+  const [purchasePrice, setPurchasePrice] = useState(item?.purchasePrice?.toString() ?? '');
+  const [coverUrl, setCoverUrl] = useState(item?.coverUrl ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const count = Number(quantity);
+    const price = purchasePrice === '' ? undefined : Number(purchasePrice);
+    const imageUrl = coverUrl.trim();
     if (!name.trim() || !platform || !Number.isSafeInteger(count) || count < 1) {
       toast.error('Enter a name, platform and whole quantity of at least one.');
+      return;
+    }
+    if ((price !== undefined && (!Number.isFinite(price) || price < 0)) ||
+        (imageUrl && !isValidCoverUrl(imageUrl))) {
+      toast.error('Enter a valid purchase price and HTTP or HTTPS image URL.');
       return;
     }
     try {
@@ -197,6 +218,8 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
         platform,
         kind,
         quantity: count,
+        purchasePrice: price,
+        coverUrl: imageUrl || undefined,
         notes: notes.trim() || undefined,
       });
       toast.success(item ? 'Hardware updated' : 'Hardware added');
@@ -248,6 +271,17 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
             <Label htmlFor="hardware-quantity">Quantity *</Label>
             <Input id="hardware-quantity" type="number" min="1" step="1" value={quantity}
               onChange={event => setQuantity(event.target.value)} required />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="hardware-price">Purchase Price</Label>
+            <Input id="hardware-price" type="number" min="0" step="0.01" value={purchasePrice}
+              onChange={event => setPurchasePrice(event.target.value)} placeholder="Leave empty if untracked" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="hardware-image-url">Custom Image URL</Label>
+            <Input id="hardware-image-url" type="url" pattern="[hH][tT][tT][pP][sS]?://.+"
+              title="Enter an http or https URL" value={coverUrl}
+              onChange={event => setCoverUrl(event.target.value)} placeholder="https://example.com/image.jpg" />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="hardware-notes">Notes</Label>

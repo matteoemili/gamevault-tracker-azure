@@ -38,11 +38,13 @@ test('hardware CRUD uses its own partition without affecting games', async () =>
     },
   };
   const repository = new HardwareRepository(service, 'games');
-  const item = { id: 'hardware-1', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 2, notes: 'Black' };
+  const item = { id: 'hardware-1', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 2,
+    purchasePrice: 19.99, coverUrl: 'https://example.com/controller.jpg', notes: 'Black' };
   await repository.save(item);
   assert.deepEqual(await repository.list(), [item]);
-  await repository.save({ ...item, quantity: 3, platform: 'PS1' });
-  assert.equal((await repository.list())[0].quantity, 3);
+  await repository.save({ ...item, quantity: 3, platform: 'PS1', purchasePrice: undefined, coverUrl: undefined });
+  assert.deepEqual(await repository.list(), [{ id: 'hardware-1', name: 'Controller', platform: 'PS1',
+    kind: 'accessory', quantity: 3, notes: 'Black' }]);
   await repository.remove(item.id);
   assert.deepEqual(await repository.list(), []);
   assert.deepEqual([...rows.values()], [game]);
@@ -60,6 +62,22 @@ test('hardware rejects invalid or corrupt records and propagates storage failure
   await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 0 }), /valid hardware/);
   assert.equal(writes, 0);
   await assert.rejects(repository.remove('x'), /Storage unavailable/);
+});
+
+test('hardware accepts free items and rejects invalid prices or image URLs', async () => {
+  let writes = 0;
+  const service = {
+    async queryEntities() { return []; },
+    async upsertEntity() { writes++; },
+    async deleteEntity() {},
+  };
+  const repository = new HardwareRepository(service, 'games');
+  const item = { id: '1', name: 'Console', platform: 'PS1', kind: 'console', quantity: 1 };
+  await repository.save({ ...item, purchasePrice: 0, coverUrl: 'HTTPS://example.com/image.jpg' });
+  await assert.rejects(repository.save({ ...item, purchasePrice: -1 }), /valid hardware/);
+  await assert.rejects(repository.save({ ...item, purchasePrice: Infinity }), /valid hardware/);
+  await assert.rejects(repository.save({ ...item, coverUrl: 'javascript:alert(1)' }), /valid hardware/);
+  assert.equal(writes, 1);
 });
 
 test('hardware sections cover custom platforms and retain removed categories', () => {
