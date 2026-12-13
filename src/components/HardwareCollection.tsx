@@ -13,13 +13,10 @@ import { hardwareSections } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
-import { CollectionThemeControls, type Collection } from './CollectionThemeControls';
-import { DarkModeToggle } from './DarkModeToggle';
 import { CoverImage } from './CoverImage';
 
 interface HardwareCollectionProps {
   categories: PlatformCategory[];
-  onCollectionChange: (collection: Collection) => void;
   platform: string;
   onPlatformChange: (platform: string) => void;
   items: Hardware[];
@@ -32,7 +29,7 @@ interface HardwareCollectionProps {
 }
 
 export function HardwareCollection({
-  categories, onCollectionChange, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete,
+  categories, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete,
 }: HardwareCollectionProps) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
@@ -58,39 +55,32 @@ export function HardwareCollection({
 
   return (
     <>
-      <header className="border-b border-border">
-        <div className="container mx-auto max-w-7xl px-4 py-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-semibold">Hardware Collection</h1>
-              <p className="text-sm text-muted-foreground">Owned consoles and accessories by platform</p>
-              <p className="text-xs text-muted-foreground">Game CSV imports and exports do not include hardware.</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <CollectionThemeControls collection="hardware" onCollectionChange={onCollectionChange} />
-              <DarkModeToggle />
-              <Button
-                disabled={!available || categories.length === 0}
-                onClick={() => setDraft({ platform: categories.some(category => category.id === platform) ? platform : categories[0].id })}
-              >
-                <Plus size={16} className="mr-1" /> Add Hardware
-              </Button>
-            </div>
+      <main className="container mx-auto max-w-7xl px-4 py-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold">Hardware Collection</h2>
+            <p className="text-sm text-muted-foreground">Owned consoles and accessories by platform</p>
+            <p className="text-xs text-muted-foreground">Game CSV imports and exports do not include hardware.</p>
           </div>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <Input aria-label="Search hardware" placeholder="Search hardware..." value={search} onChange={event => setSearch(event.target.value)} />
-            <Select value={platform} onValueChange={onPlatformChange}>
-              <SelectTrigger aria-label="Hardware platform" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All platforms</SelectItem>
-                {sections.map(section => <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              disabled={!available || categories.length === 0}
+              onClick={() => setDraft({ platform: categories.some(category => category.id === platform) ? platform : categories[0].id })}
+            >
+              <Plus size={16} className="mr-1" /> Add Hardware
+            </Button>
           </div>
         </div>
-      </header>
-
-      <main className="container mx-auto max-w-7xl px-4 py-6">
+        <div className="mt-4 mb-6 flex flex-col gap-3 sm:flex-row">
+          <Input aria-label="Search hardware" placeholder="Search hardware..." value={search} onChange={event => setSearch(event.target.value)} />
+          <Select value={platform} onValueChange={onPlatformChange}>
+            <SelectTrigger aria-label="Hardware platform" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All platforms</SelectItem>
+              {sections.map(section => <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
         {loading ? (
           <p role="status" className="text-muted-foreground">Loading hardware...</p>
         ) : loadError ? (

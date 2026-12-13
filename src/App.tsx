@@ -186,7 +186,7 @@ function App() {
     <div className="min-h-screen bg-background">
       <Toaster />
       {/* ── NEON ARCADE HEADER ── */}
-      {collection === 'games' && theme === 'neon-arcade' && (
+      {theme === 'neon-arcade' && (
         <header style={{ borderBottom: '1px solid rgba(167,139,250,0.2)', background: 'rgba(15,13,26,0.95)', backdropFilter: 'blur(8px)' }}>
           <div className="container mx-auto px-4 py-5 max-w-7xl">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -202,11 +202,11 @@ function App() {
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew} size="sm" className="font-mono text-xs">
-                  <Plus size={12} className="mr-1" /> INSERT
+                  <Plus size={12} className="mr-1" /> INSERT GAME
                 </Button>
               </div>
             </div>
-            {stats.total > 0 && (
+            {collection === 'games' && stats.total > 0 && (
               <div className="font-mono text-xs mb-4 flex gap-4" style={{ color: 'var(--muted-foreground)' }}>
                 <span>TOTAL: <span style={{ color: '#a78bfa' }}>{stats.total}</span></span>
                 <span>OWNED: <span style={{ color: '#4ade80' }}>{stats.owned}</span></span>
@@ -214,6 +214,7 @@ function App() {
                 {stats.priority > 0 && <span>PRIORITY: <span style={{ color: '#fb923c' }}>{stats.priority}</span></span>}
               </div>
             )}
+            {collection === 'games' && <>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
                 <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2" size={14} style={{ color: 'var(--muted-foreground)' }} />
@@ -237,12 +238,13 @@ function App() {
                 </Button>
               ))}
             </div>
+            </>}
           </div>
         </header>
       )}
 
       {/* ── CLEAN MINIMAL HEADER ── */}
-      {collection === 'games' && theme === 'clean-minimal' && (
+      {theme === 'clean-minimal' && (
         <header style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="container mx-auto px-6 py-6 max-w-7xl">
             <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
@@ -257,7 +259,7 @@ function App() {
                 <Button onClick={handleAddNew}><Plus size={16} className="mr-1.5" /> Add Game</Button>
               </div>
             </div>
-            {stats.total > 0 && (
+            {collection === 'games' && stats.total > 0 && (
               <div className="stats-bar mb-5">
                 <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#6366f1' }} />{stats.total} games</span>
                 <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#22c55e' }} />{stats.owned} owned</span>
@@ -265,6 +267,7 @@ function App() {
                 {stats.priority > 0 && <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#f59e0b' }} />{stats.priority} priority</span>}
               </div>
             )}
+            {collection === 'games' && <>
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} />
@@ -289,12 +292,13 @@ function App() {
                 </Button>
               ))}
             </div>
+            </>}
           </div>
         </header>
       )}
 
       {/* ── RETRO COLLECTOR HEADER ── */}
-      {collection === 'games' && theme === 'retro-collector' && (
+      {theme === 'retro-collector' && (
         <header style={{ background: '#f5edd8', borderBottom: '3px double #c5a572' }}>
           <div className="container mx-auto px-6 py-6 max-w-7xl">
             <div className="text-center mb-5" style={{ borderBottom: '1px dashed #c5a572', paddingBottom: '16px' }}>
@@ -304,7 +308,7 @@ function App() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div className="stats-bar">
-                {stats.total > 0 && <>
+                {collection === 'games' && stats.total > 0 && <>
                   <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
                     <span className="stats-bar-dot" style={{ background: '#b45309' }} />
                     {stats.total} entries
@@ -324,10 +328,11 @@ function App() {
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew} size="sm">
-                  <Plus size={14} className="mr-1" /> Add Entry
+                  <Plus size={14} className="mr-1" /> Add Game
                 </Button>
               </div>
             </div>
+            {collection === 'games' && <>
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2" size={14} style={{ color: 'var(--muted-foreground)' }} />
@@ -353,12 +358,13 @@ function App() {
                 </Button>
               ))}
             </div>
+            </>}
           </div>
         </header>
       )}
 
       {/* ── DASHBOARD PRO HEADER ── */}
-      {collection === 'games' && theme === 'dashboard-pro' && (
+      {theme === 'dashboard-pro' && (
         <header style={{ borderBottom: '1px solid var(--border)', background: 'var(--background)' }}>
           <div className="container mx-auto px-4 py-3 max-w-7xl">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -368,7 +374,7 @@ function App() {
                     <h1 className="text-base font-semibold">GameVault</h1>
                     <span className="text-xs px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--muted)', color: 'var(--muted-foreground)' }}>v2</span>
                   </div>
-                  {stats.total > 0 && (
+                  {collection === 'games' && stats.total > 0 && (
                     <div className="flex items-center gap-3 mt-0.5">
                       <span className="text-xs font-mono" style={{ color: 'var(--muted-foreground)' }}>{stats.total} games</span>
                       <span className="text-xs font-mono" style={{ color: '#10b981' }}>●&nbsp;{stats.owned} owned</span>
@@ -383,12 +389,12 @@ function App() {
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew} size="sm" className="h-7 text-xs px-3">
-                  <Plus size={12} className="mr-1" /> New
+                  <Plus size={12} className="mr-1" /> New Game
                 </Button>
               </div>
             </div>
           </div>
-          <div style={{ borderTop: '1px solid var(--border)' }}>
+          {collection === 'games' && <div style={{ borderTop: '1px solid var(--border)' }}>
             <div className="container mx-auto px-4 py-2 max-w-7xl">
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
@@ -413,7 +419,7 @@ function App() {
                 </Select>
               </div>
             </div>
-          </div>
+          </div>}
         </header>
       )}
 
@@ -471,7 +477,6 @@ function App() {
       </main> : (
         <HardwareCollection
           categories={catList}
-          onCollectionChange={setCollection}
           platform={platformFilter}
           onPlatformChange={setPlatformFilter}
           items={hardware.items}
