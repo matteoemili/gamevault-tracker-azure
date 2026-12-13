@@ -21,7 +21,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { DotsThree, DownloadSimple, UploadSimple, Tag, MagnifyingGlass, Star, Warning, ArrowsClockwise } from '@phosphor-icons/react';
-import { generateBlankCSV, exportGamesToCSV, exportHardwareToCSV, parseCSV, parseHardwareCSV, downloadCSV } from '@/lib/csv';
+import { generateBlankCSV, generateBlankHardwareCSV, exportGamesToCSV, exportHardwareToCSV, parseCSV, parseHardwareCSV, downloadCSV } from '@/lib/csv';
 import { Game, Hardware } from '@/lib/types';
 import { DEFAULT_CATEGORIES } from '@/lib/categories';
 import { toast } from 'sonner';
@@ -44,6 +44,7 @@ interface ImportExportMenuProps {
 
 export function ImportExportMenu({ games, onImport, onRefresh, categories, onCategoriesChange,
   hardwareItems, hardwareAvailable, hardwareSaving, onImportHardware }: ImportExportMenuProps) {
+  const [showTemplateTypeDialog, setShowTemplateTypeDialog] = useState(false);
   const [showImportTypeDialog, setShowImportTypeDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [hardwareReview, setHardwareReview] = useState<{ items: Hardware[]; errors: string[] } | null>(null);
@@ -61,9 +62,11 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
   const hardwareFileInputRef = useRef<HTMLInputElement>(null);
   const refreshFileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleDownloadTemplate = () => {
-    const csv = generateBlankCSV();
-    downloadCSV(csv, 'game-collection-template.csv');
+  const handleDownloadTemplate = (type: 'games' | 'hardware') => {
+    const csv = type === 'games' ? generateBlankCSV() : generateBlankHardwareCSV();
+    const filename = type === 'games' ? 'game-collection-template.csv' : 'hardware-collection-template.csv';
+    downloadCSV(csv, filename);
+    setShowTemplateTypeDialog(false);
     toast.success('Template downloaded');
   };
 
@@ -341,7 +344,7 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={handleDownloadTemplate}>
+          <DropdownMenuItem onClick={() => setShowTemplateTypeDialog(true)}>
             <DownloadSimple className="mr-2" />
             Download Template
           </DropdownMenuItem>
@@ -391,6 +394,19 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
         onChange={handleRefreshFileChange}
         className="hidden"
       />
+
+      <Dialog open={showTemplateTypeDialog} onOpenChange={setShowTemplateTypeDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Download Template</DialogTitle>
+            <DialogDescription>Choose the type of collection for your CSV template.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => handleDownloadTemplate('games')}>Games</Button>
+            <Button onClick={() => handleDownloadTemplate('hardware')}>Hardware</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showImportTypeDialog} onOpenChange={setShowImportTypeDialog}>
         <DialogContent>

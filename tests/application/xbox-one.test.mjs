@@ -103,6 +103,19 @@ test('hardware CSV exports all details and escapes special characters', () => {
   assert.equal(csv.exportHardwareToCSV([]), 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes');
 });
 
+test('hardware CSV template can be filled and imported', () => {
+  const template = csv.generateBlankHardwareCSV();
+  assert.equal(template, csv.exportHardwareToCSV([]) + '\n');
+  const result = csv.parseHardwareCSV(template + 'Console,PS2,console,1,S-1,12.5,https://example.com/image.jpg,Working\n');
+  assert.deepEqual(result.errors, []);
+  const { id, ...item } = result.items[0];
+  assert.ok(id);
+  assert.deepEqual(item, {
+    name: 'Console', platform: 'PS2', kind: 'console', quantity: 1,
+    serial: 'S-1', purchasePrice: 12.5, coverUrl: 'https://example.com/image.jpg', notes: 'Working',
+  });
+});
+
 test('hardware CSV imports exported records including multiline fields and removed platforms', () => {
   const items = [
     { id: '1', name: 'Controller, "special"', platform: 'PS2', kind: 'accessory', quantity: 2,

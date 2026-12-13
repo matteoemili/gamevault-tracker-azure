@@ -34,7 +34,8 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed multi-instance deployment inst
 Hardware is stored separately from games in the existing Azure games table.
 Use **Export Hardware** in the header menu to download all hardware as CSV, and
 choose hardware under **Import CSV** to add records from that format. Hardware
-imports create new records and may create duplicates. Game CSVs do not include hardware.
+imports create new records and may create duplicates. **Download Template** offers
+separate game and hardware formats. Game CSVs do not include hardware.
 
 ## Technology Stack
 

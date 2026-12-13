@@ -30,6 +30,10 @@ export function generateBlankCSV(): string {
   return CSV_HEADERS.join(',') + '\n';
 }
 
+export function generateBlankHardwareCSV(): string {
+  return HARDWARE_CSV_HEADERS.join(',') + '\n';
+}
+
 export function exportGamesToCSV(games: Game[]): string {
   const rows = [CSV_HEADERS.join(',')];
   
