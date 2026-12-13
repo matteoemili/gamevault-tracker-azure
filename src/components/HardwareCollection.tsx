@@ -1,5 +1,4 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Plus } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -43,6 +42,10 @@ export function HardwareCollection({
   const query = search.trim().toLowerCase();
   const available = !loading && !loadError && !saving;
   const visibleSections = sections.filter(section => platform === 'all' || section.id === platform);
+  const visibleItems = visibleSections.flatMap(section =>
+    items.filter(item => item.platform === section.id && matchesHardwareFilters(item, search, kind))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+  );
   const activeDraft = draft ?? (addOpen && categories.length > 0
     ? { platform: categories.some(category => category.id === platform) ? platform : categories[0].id }
     : null);
@@ -72,32 +75,16 @@ export function HardwareCollection({
           </div>
         ) : visibleSections.length === 0 ? (
           <p className="text-muted-foreground">No matching platform. Select another platform or add a category in Games.</p>
-        ) : visibleSections.map(section => {
-          const matching = items.filter(item => item.platform === section.id && matchesHardwareFilters(item, search, kind))
-            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-          return (
-            <section key={section.id} className="mb-8" aria-label={`${section.name} hardware`}>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">{section.name} / Hardware <span className="text-sm font-normal text-muted-foreground">({matching.length})</span></h2>
-                {!section.removed && (
-                  <Button size="sm" variant="outline" disabled={!available} onClick={() => setDraft({ platform: section.id })}>
-                    <Plus size={14} className="mr-1" /> Add
-                  </Button>
-                )}
-              </div>
-              {matching.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{query || kind !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
-              ) : (
-                <div className={collectionGridClass(theme)}>
-                  {matching.map(item => (
-                    <HardwareCard key={item.id} item={item} category={categories.find(category => category.id === item.platform)}
-                      available={available} onEdit={() => setDraft({ item, platform: item.platform })} onDelete={() => setDeleting(item)} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
+        ) : visibleItems.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{query || kind !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
+        ) : (
+          <div className={collectionGridClass(theme)}>
+            {visibleItems.map(item => (
+              <HardwareCard key={item.id} item={item} category={categories.find(category => category.id === item.platform)}
+                available={available} onEdit={() => setDraft({ item, platform: item.platform })} onDelete={() => setDeleting(item)} />
+            ))}
+          </div>
+        )}
       </main>
 
       {activeDraft && (

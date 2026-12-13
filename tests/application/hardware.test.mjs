@@ -10,6 +10,7 @@ let HardwareRepository;
 let hardwareSections;
 let matchesHardwareFilters;
 let HardwareCard;
+let HardwareCollection;
 let ThemeProvider;
 
 before(async () => {
@@ -17,10 +18,12 @@ before(async () => {
     configFile: false,
     optimizeDeps: { noDiscovery: true, include: [] },
     resolve: { alias: { '@': fileURLToPath(new URL('../../src', import.meta.url)) } },
+    ssr: { noExternal: ['lucide-react'] },
     server: { middlewareMode: true, ws: false },
   });
   ({ HardwareRepository, hardwareSections, matchesHardwareFilters } = await server.ssrLoadModule('/src/lib/hardware.ts'));
   ({ HardwareCard } = await server.ssrLoadModule('/src/components/HardwareCard.tsx'));
+  ({ HardwareCollection } = await server.ssrLoadModule('/src/components/HardwareCollection.tsx'));
   ({ ThemeProvider } = await server.ssrLoadModule('/src/contexts/theme-context.tsx'));
 });
 
@@ -129,9 +132,36 @@ test('hardware cards retain details and actions across all themes', () => {
       }
       assert.match(html, /accessory/i);
       assert.match(html, /OLD/);
+      assert.match(html.replace(/<[^>]*>/g, ''), /quantity:\s*2/i);
+      const singleHtml = renderToStaticMarkup(React.createElement(ThemeProvider, null,
+        React.createElement(HardwareCard, { item: { ...item, quantity: 1 }, available: true, onEdit() {}, onDelete() {} })));
+      assert.doesNotMatch(singleHtml, /quantity/i, `${theme} should hide quantity for a single item`);
     }
   } finally {
     if (previousStorage === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = previousStorage;
   }
+});
+
+test('hardware collection shows one unlabelled grid and filters by platform', () => {
+  const categories = [{ id: 'PS1', name: 'PlayStation' }, { id: 'PS2', name: 'PlayStation 2' }];
+  const items = [
+    { id: '1', name: 'Console', platform: 'PS1', kind: 'console', quantity: 1 },
+    { id: '2', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 2 },
+    { id: '3', name: 'Legacy', platform: 'OLD', kind: 'console', quantity: 1 },
+  ];
+  const render = platform => renderToStaticMarkup(React.createElement(ThemeProvider, null,
+    React.createElement(HardwareCollection, {
+      categories, items, platform, search: '', kind: 'all', addOpen: false, loading: false,
+      saving: false, onAddClose() {}, onRetry() {}, onSave() {}, onDelete() {},
+    })));
+  const all = render('all');
+  assert.match(all, /Console/);
+  assert.match(all, /Controller/);
+  assert.match(all, /Legacy/);
+  assert.doesNotMatch(all, /\/ Hardware/);
+  assert.doesNotMatch(all, />Add</);
+  const filtered = render('PS2');
+  assert.match(filtered, /Controller/);
+  assert.doesNotMatch(filtered, /Legacy|>Console</);
 });

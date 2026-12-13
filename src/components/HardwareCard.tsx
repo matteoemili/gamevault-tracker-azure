@@ -50,7 +50,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
             <div className="font-mono text-xs space-y-1" style={{ color: 'var(--muted-foreground)' }}>
               <div><span className="opacity-50">STATUS:</span> <span className="font-bold" style={{ color: '#4ade80' }}>✓ ACQUIRED</span></div>
               <div><span className="opacity-50">TYPE:</span> {kind.toUpperCase()}</div>
-              <div><span className="opacity-50">QUANTITY:</span> {item.quantity}</div>
+              {item.quantity > 1 && <div><span className="opacity-50">QUANTITY:</span> {item.quantity}</div>}
               {item.serial && <div className="break-all"><span className="opacity-50">SERIAL:</span> {item.serial}</div>}
               {price && <div><span className="opacity-50">COST:</span> <span className="text-primary">{price}</span></div>}
               {item.notes && <p className="mt-2 opacity-70 italic whitespace-pre-wrap break-words">// {item.notes}</p>}
@@ -73,7 +73,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
               <div className="min-w-0">
                 <h3 className="font-medium text-sm break-words">{item.name}</h3>
                 <div className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
-                  <span className="font-mono">{platformName}</span> · {kind} · Quantity: {item.quantity}
+                  <span className="font-mono">{platformName}</span> · {kind}{item.quantity > 1 && <> · Quantity: {item.quantity}</>}
                   {price && <> · {price}</>}
                 </div>
                 {item.serial && <p className="text-xs mt-0.5 break-all text-muted-foreground">Serial number: {item.serial}</p>}
@@ -103,7 +103,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
                 style={{ border: '2px solid #166534', color: '#166534', borderRadius: '2px', fontFamily: 'ui-monospace, monospace' }}>● OWNED</span>
             </div>
             <div className="text-sm space-y-0.5" style={{ color: 'var(--muted-foreground)' }}>
-              <p>{kind} · Quantity: {item.quantity}</p>
+              <p>{kind}{item.quantity > 1 && <> · Quantity: {item.quantity}</>}</p>
               {item.serial && <p className="break-all">Serial number — {item.serial}</p>}
               {price && <p>Purchase — <strong>{price}</strong></p>}
               {item.notes && <p className="mt-2 text-xs italic whitespace-pre-wrap break-words">"{item.notes}"</p>}
@@ -129,7 +129,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
             <Badge className="bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white">Owned</Badge>
           </div>
           <div className="text-sm text-muted-foreground space-y-0.5">
-            <p>{kind} · Quantity: {item.quantity}</p>
+            <p>{kind}{item.quantity > 1 && <> · Quantity: {item.quantity}</>}</p>
             {item.serial && <p className="break-all">Serial number: {item.serial}</p>}
             {price && <p>Paid: <span className="text-foreground font-medium">{price}</span></p>}
             {item.notes && <p className="mt-2 text-xs italic whitespace-pre-wrap break-words">{item.notes}</p>}
