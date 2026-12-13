@@ -27,11 +27,9 @@ export function CollectionFilters({
   const dashboard = theme === 'dashboard-pro';
   const neon = theme === 'neon-arcade';
   const minimal = theme === 'clean-minimal';
-  const options = collection === 'hardware'
-    ? [{ value: 'all', label: 'All hardware' }, { value: 'console', label: 'Consoles' }, { value: 'accessory', label: 'Accessories' }]
-    : neon
+  const options = neon
       ? [{ value: 'all', label: 'ALL' }, { value: 'owned', label: 'ACQUIRED' }, { value: 'wanted', label: 'HUNTING' }, { value: 'priority', label: 'PRIORITY' }]
-      : [{ value: 'all', label: minimal ? 'All games' : theme === 'retro-collector' ? 'All Entries' : 'All' }, { value: 'owned', label: 'Owned' }, { value: 'wanted', label: minimal ? 'Wishlist' : 'Wanted' }, { value: 'priority', label: 'Priority' }];
+      : [{ value: 'all', label: minimal ? (collection === 'games' ? 'All games' : 'All hardware') : theme === 'retro-collector' ? 'All Entries' : 'All' }, { value: 'owned', label: 'Owned' }, { value: 'wanted', label: minimal ? 'Wishlist' : 'Wanted' }, { value: 'priority', label: 'Priority' }];
 
   return (
     <>
@@ -42,7 +40,7 @@ export function CollectionFilters({
             value={search} onChange={event => onSearchChange(event.target.value)} className={dashboard ? 'pl-8 h-7 text-xs' : neon ? 'pl-9' : 'pl-10'} />
         </div>
         <Select value={status} onValueChange={onStatusChange}>
-          <SelectTrigger aria-label={collection === 'games' ? 'Game ownership' : 'Hardware type'} className={dashboard ? 'w-full sm:w-36 h-7 text-xs' : 'w-full sm:w-44'}>
+          <SelectTrigger aria-label={collection === 'games' ? 'Game ownership' : 'Hardware ownership'} className={dashboard ? 'w-full sm:w-36 h-7 text-xs' : 'w-full sm:w-44'}>
             {!dashboard && <FunnelSimple size={14} className="mr-2" />}<SelectValue />
           </SelectTrigger>
           <SelectContent>

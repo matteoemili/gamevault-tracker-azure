@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { hardwareSections, matchesHardwareFilters } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
-import type { Hardware } from '@/lib/types';
+import type { Hardware, StatusFilter } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
 import { HardwareCard } from './HardwareCard';
 import { useTheme } from '@/contexts/theme-context';
@@ -19,7 +20,7 @@ interface HardwareCollectionProps {
   categories: PlatformCategory[];
   platform: string;
   search: string;
-  kind: 'all' | Hardware['kind'];
+  status: StatusFilter;
   addOpen: boolean;
   onAddClose: () => void;
   items: Hardware[];
@@ -32,7 +33,7 @@ interface HardwareCollectionProps {
 }
 
 export function HardwareCollection({
-  categories, platform, search, kind, addOpen, onAddClose, items, loading, loadError, saving, onRetry, onSave, onDelete,
+  categories, platform, search, status, addOpen, onAddClose, items, loading, loadError, saving, onRetry, onSave, onDelete,
 }: HardwareCollectionProps) {
   const { theme } = useTheme();
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
@@ -43,7 +44,7 @@ export function HardwareCollection({
   const available = !loading && !loadError && !saving;
   const visibleSections = sections.filter(section => platform === 'all' || section.id === platform);
   const visibleItems = visibleSections.flatMap(section =>
-    items.filter(item => item.platform === section.id && matchesHardwareFilters(item, search, kind))
+    items.filter(item => item.platform === section.id && matchesHardwareFilters(item, search, status))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
   );
   const activeDraft = draft ?? (addOpen && categories.length > 0
@@ -76,7 +77,7 @@ export function HardwareCollection({
         ) : visibleSections.length === 0 ? (
           <p className="text-muted-foreground">No matching platform. Select another platform or add a category in Games.</p>
         ) : visibleItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{query || kind !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
+          <p className="text-sm text-muted-foreground">{query || status !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
         ) : (
           <div className={collectionGridClass(theme)}>
             {visibleItems.map(item => (
@@ -127,6 +128,8 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
   const [platform, setPlatform] = useState(item?.platform ?? initialPlatform);
   const [kind, setKind] = useState<Hardware['kind']>(item?.kind ?? 'console');
   const [quantity, setQuantity] = useState(String(item?.quantity ?? 1));
+  const [acquired, setAcquired] = useState(item?.acquired !== false);
+  const [priority, setPriority] = useState(item?.priority ?? false);
   const [serial, setSerial] = useState(item?.serial ?? '');
   const [purchasePrice, setPurchasePrice] = useState(item?.purchasePrice?.toString() ?? '');
   const [coverUrl, setCoverUrl] = useState(item?.coverUrl ?? '');
@@ -153,6 +156,8 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
         platform,
         kind,
         quantity: count,
+        acquired,
+        priority,
         serial: serial.trim() || undefined,
         purchasePrice: price,
         coverUrl: imageUrl || undefined,
@@ -172,7 +177,7 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{item ? 'Edit Hardware' : 'Add Hardware'}</DialogTitle>
-          <DialogDescription>Record an owned console or accessory.</DialogDescription>
+          <DialogDescription>Record a console or accessory in your collection or wishlist.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
@@ -208,6 +213,14 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
             <Input id="hardware-quantity" type="number" min="1" step="1" value={quantity}
               onChange={event => setQuantity(event.target.value)} required />
           </div>
+          <div className="flex items-center gap-2">
+            <Switch id="hardware-acquired" checked={acquired} onCheckedChange={setAcquired} />
+            <Label htmlFor="hardware-acquired">Acquired</Label>
+          </div>
+          {!acquired && <div className="flex items-center gap-2">
+            <Switch id="hardware-priority" checked={priority} onCheckedChange={setPriority} />
+            <Label htmlFor="hardware-priority">Priority Purchase</Label>
+          </div>}
           <div className="flex flex-col gap-2">
             <Label htmlFor="hardware-serial">Serial Number</Label>
             <Input id="hardware-serial" value={serial} onChange={event => setSerial(event.target.value)} />

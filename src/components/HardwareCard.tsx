@@ -1,4 +1,4 @@
-import { Pencil, Trash } from '@phosphor-icons/react';
+import { Pencil, Star, Trash } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,6 +21,10 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
   const platformName = category?.name ?? item.platform;
   const kind = item.kind === 'console' ? 'Console' : 'Accessory';
   const price = item.purchasePrice != null ? `£${item.purchasePrice.toFixed(2)}` : undefined;
+  const owned = item.acquired !== false;
+  const priority = !owned && item.priority === true;
+  const statusClass = owned ? 'status-owned' : priority ? 'status-priority' : 'status-wanted';
+  const statusColor = owned ? '#4ade80' : priority ? '#fb923c' : '#a78bfa';
   const platformLogo = category?.logoUrl || PLATFORM_LOGOS[item.platform];
   const image = (className: string, retro = false) => (
     <CoverImage platform={item.platform} coverUrl={item.coverUrl} alt={`${item.name} image`}
@@ -37,7 +41,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
 
   if (theme === 'neon-arcade') {
     return (
-      <Card className="p-5 game-card status-owned">
+      <Card className={`p-5 game-card ${statusClass}`}>
         <div className="flex items-start justify-between gap-3">
           {image('w-10 h-14 rounded flex-shrink-0 opacity-80')}
           <div className="flex-1 min-w-0">
@@ -48,7 +52,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
               <span className="opacity-40 mr-1">&gt;</span>{item.name}
             </h3>
             <div className="font-mono text-xs space-y-1" style={{ color: 'var(--muted-foreground)' }}>
-              <div><span className="opacity-50">STATUS:</span> <span className="font-bold" style={{ color: '#4ade80' }}>✓ ACQUIRED</span></div>
+              <div><span className="opacity-50">STATUS:</span> <span className="font-bold" style={{ color: statusColor }}>{owned ? '✓ ACQUIRED' : priority ? '⚡ PRIORITY' : '◈ HUNTING'}</span></div>
               <div><span className="opacity-50">TYPE:</span> {kind.toUpperCase()}</div>
               {item.quantity > 1 && <div><span className="opacity-50">QUANTITY:</span> {item.quantity}</div>}
               {item.serial && <div className="break-all"><span className="opacity-50">SERIAL:</span> {item.serial}</div>}
@@ -64,9 +68,9 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
 
   if (theme === 'dashboard-pro') {
     return (
-      <Card className="game-card status-owned">
+      <Card className={`game-card ${statusClass}`}>
         <div className="flex items-center gap-3">
-          <span className="flex-shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: '#10b981' }} title="Owned" />
+          <span className="flex-shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: owned ? '#10b981' : priority ? '#ef4444' : '#f59e0b' }} title={owned ? 'Owned' : priority ? 'Priority' : 'Wanted'} />
           {image('w-8 h-10 rounded flex-shrink-0')}
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
@@ -89,7 +93,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
 
   if (theme === 'retro-collector') {
     return (
-      <Card className="p-5 game-card status-owned" style={{ fontFamily: 'Georgia, serif' }}>
+      <Card className={`p-5 game-card ${statusClass}`} style={{ fontFamily: 'Georgia, serif' }}>
         <div className="flex items-start justify-between gap-4">
           {image('w-12 h-16 rounded-sm flex-shrink-0', true)}
           <div className="flex-1 min-w-0">
@@ -100,7 +104,9 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
             <h3 className="font-bold text-base mb-3 leading-snug tracking-tight break-words">{item.name}</h3>
             <div className="flex flex-wrap gap-2 mb-3">
               <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5"
-                style={{ border: '2px solid #166534', color: '#166534', borderRadius: '2px', fontFamily: 'ui-monospace, monospace' }}>● OWNED</span>
+                style={{ border: `2px solid ${owned ? '#166534' : '#92400e'}`, color: owned ? '#166534' : '#92400e', borderRadius: '2px', fontFamily: 'ui-monospace, monospace' }}>{owned ? '● OWNED' : '○ WANTED'}</span>
+              {priority && <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5"
+                style={{ border: '2px solid #b45309', color: '#b45309', borderRadius: '2px', fontFamily: 'ui-monospace, monospace' }}>★ PRIORITY</span>}
             </div>
             <div className="text-sm space-y-0.5" style={{ color: 'var(--muted-foreground)' }}>
               <p>{kind}{item.quantity > 1 && <> · Quantity: {item.quantity}</>}</p>
@@ -116,7 +122,7 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
   }
 
   return (
-    <Card className="p-6 game-card status-owned">
+    <Card className={`p-6 game-card ${statusClass}`}>
       <div className="flex items-start justify-between gap-4">
         {image('w-12 h-16 rounded flex-shrink-0')}
         <div className="flex-1 min-w-0">
@@ -126,7 +132,12 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
           </div>
           <h3 className="font-semibold text-base mb-3 leading-snug break-words">{item.name}</h3>
           <div className="flex flex-wrap gap-1.5 mb-3">
-            <Badge className="bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white">Owned</Badge>
+            {owned ? (
+              <Badge className="bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white">Owned</Badge>
+            ) : (
+              <Badge className="bg-slate-100 text-slate-700 border border-slate-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-600">Wishlist</Badge>
+            )}
+            {priority && <Badge className="bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700/50 flex items-center gap-1"><Star weight="fill" size={10} /> Priority</Badge>}
           </div>
           <div className="text-sm text-muted-foreground space-y-0.5">
             <p>{kind}{item.quantity > 1 && <> · Quantity: {item.quantity}</>}</p>

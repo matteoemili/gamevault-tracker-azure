@@ -1,12 +1,14 @@
 import type { AzureTableStorageService, TableEntity } from './azure-storage';
-import type { Hardware } from './types';
+import type { Hardware, StatusFilter } from './types';
 import { isValidCoverUrl } from './covers';
 
 export const HARDWARE_PARTITION = 'hardware';
 
-export function matchesHardwareFilters(item: Hardware, search: string, kind: 'all' | Hardware['kind']) {
+export function matchesHardwareFilters(item: Hardware, search: string, status: StatusFilter) {
   const query = search.trim().toLowerCase();
-  return (kind === 'all' || item.kind === kind)
+  const owned = item.acquired !== false;
+  return (status === 'all' || (status === 'owned' && owned)
+    || (status === 'wanted' && !owned) || (status === 'priority' && !owned && item.priority === true))
     && (!query || `${item.name} ${item.kind} ${item.notes || ''}`.toLowerCase().includes(query));
 }
 
@@ -31,6 +33,8 @@ function isHardware(value: unknown): value is Hardware {
     && typeof item.platform === 'string' && item.platform.length > 0
     && (item.kind === 'console' || item.kind === 'accessory')
     && typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0
+    && (item.acquired === undefined || typeof item.acquired === 'boolean')
+    && (item.priority === undefined || typeof item.priority === 'boolean')
     && (item.serial === undefined || typeof item.serial === 'string')
     && (item.purchasePrice === undefined || (typeof item.purchasePrice === 'number' && Number.isFinite(item.purchasePrice) && item.purchasePrice >= 0))
     && (item.coverUrl === undefined || (typeof item.coverUrl === 'string' && isValidCoverUrl(item.coverUrl)))

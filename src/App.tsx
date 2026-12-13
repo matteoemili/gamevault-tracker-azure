@@ -4,7 +4,7 @@ import { useAzureTableList } from '@/hooks/use-azure-table';
 import { useHardware } from '@/hooks/use-hardware';
 import { getAzureConfig } from '@/lib/azure-config';
 import { Button } from '@/components/ui/button';
-import { Game, Hardware, Platform } from '@/lib/types';
+import { Game, Platform, type StatusFilter } from '@/lib/types';
 import { GameCard } from '@/components/GameCard';
 import { HardwareCollection } from '@/components/HardwareCollection';
 import { CollectionFilters } from '@/components/CollectionFilters';
@@ -22,8 +22,6 @@ import { DarkModeToggle } from '@/components/DarkModeToggle';
 import { useTheme } from '@/contexts/theme-context';
 import { collectionGridClass } from '@/lib/themes';
 
-type StatusFilter = 'all' | 'owned' | 'wanted' | 'priority';
-
 function App() {
   const azureConfig = getAzureConfig();
   const { theme } = useTheme();
@@ -33,7 +31,7 @@ function App() {
   const [collection, setCollection] = useState<Collection>('games');
   const [searchQuery, setSearchQuery] = useState('');
   const [hardwareSearch, setHardwareSearch] = useState('');
-  const [hardwareKind, setHardwareKind] = useState<'all' | Hardware['kind']>('all');
+  const [hardwareStatus, setHardwareStatus] = useState<StatusFilter>('all');
   const [hardwareAddOpen, setHardwareAddOpen] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<Platform | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -193,8 +191,9 @@ function App() {
   const hardwareCounts: Record<string, number> = { all: hardware.items.length };
   hardwareCategories.forEach(category => { hardwareCounts[category.id] = 0; });
   hardware.items.forEach(item => { hardwareCounts[item.platform]++; });
-  const hardwareConsoles = hardware.items.filter(item => item.kind === 'console').length;
-  const hardwareAccessories = hardware.items.length - hardwareConsoles;
+  const hardwareOwned = hardware.items.filter(item => item.acquired !== false).length;
+  const hardwareWanted = hardware.items.length - hardwareOwned;
+  const hardwarePriority = hardware.items.filter(item => item.acquired === false && item.priority).length;
   const hardwareAvailable = !hardware.loading && !hardware.loadError && !hardware.saving && !categoriesLoading && !categoriesError;
   const filters = (
     <CollectionFilters
@@ -202,10 +201,12 @@ function App() {
       collection={collection}
       search={collection === 'games' ? searchQuery : hardwareSearch}
       onSearchChange={collection === 'games' ? setSearchQuery : setHardwareSearch}
-      status={collection === 'games' ? statusFilter : hardwareKind}
+      status={collection === 'games' ? statusFilter : hardwareStatus}
       onStatusChange={value => {
-        if (collection === 'games' && (value === 'all' || value === 'owned' || value === 'wanted' || value === 'priority')) setStatusFilter(value);
-        if (collection === 'hardware' && (value === 'all' || value === 'console' || value === 'accessory')) setHardwareKind(value);
+        if (value === 'all' || value === 'owned' || value === 'wanted' || value === 'priority') {
+          if (collection === 'games') setStatusFilter(value);
+          else setHardwareStatus(value);
+        }
       }}
       platform={platformFilter}
       onPlatformChange={setPlatformFilter}
@@ -248,8 +249,9 @@ function App() {
             {collection === 'hardware' && hardware.items.length > 0 && (
               <div className="font-mono text-xs mb-4 flex gap-4" style={{ color: 'var(--muted-foreground)' }}>
                 <span>TOTAL: <span style={{ color: '#a78bfa' }}>{hardware.items.length}</span></span>
-                <span>CONSOLES: <span style={{ color: '#4ade80' }}>{hardwareConsoles}</span></span>
-                <span>ACCESSORIES: <span style={{ color: '#a78bfa' }}>{hardwareAccessories}</span></span>
+                <span>OWNED: <span style={{ color: '#4ade80' }}>{hardwareOwned}</span></span>
+                <span>HUNTING: <span style={{ color: '#a78bfa' }}>{hardwareWanted}</span></span>
+                {hardwarePriority > 0 && <span>PRIORITY: <span style={{ color: '#fb923c' }}>{hardwarePriority}</span></span>}
               </div>
             )}
             {filters}
@@ -283,8 +285,9 @@ function App() {
             {collection === 'hardware' && hardware.items.length > 0 && (
               <div className="stats-bar mb-5">
                 <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#6366f1' }} />{hardware.items.length} hardware</span>
-                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#22c55e' }} />{hardwareConsoles} consoles</span>
-                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#a78bfa' }} />{hardwareAccessories} accessories</span>
+                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#22c55e' }} />{hardwareOwned} owned</span>
+                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#a78bfa' }} />{hardwareWanted} wishlist</span>
+                {hardwarePriority > 0 && <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#f59e0b' }} />{hardwarePriority} priority</span>}
               </div>
             )}
             {filters}
@@ -322,10 +325,10 @@ function App() {
                     <span className="stats-bar-dot" style={{ background: '#b45309' }} />{hardware.items.length} entries
                   </span>
                   <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
-                    <span className="stats-bar-dot" style={{ background: '#166534' }} />{hardwareConsoles} consoles
+                    <span className="stats-bar-dot" style={{ background: '#166534' }} />{hardwareOwned} owned
                   </span>
                   <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
-                    <span className="stats-bar-dot" style={{ background: '#92400e' }} />{hardwareAccessories} accessories
+                    <span className="stats-bar-dot" style={{ background: '#92400e' }} />{hardwareWanted} wanted
                   </span>
                 </>}
               </div>
@@ -362,8 +365,9 @@ function App() {
                   {collection === 'hardware' && hardware.items.length > 0 && (
                     <div className="flex items-center gap-3 mt-0.5">
                       <span className="text-xs font-mono" style={{ color: 'var(--muted-foreground)' }}>{hardware.items.length} hardware</span>
-                      <span className="text-xs font-mono" style={{ color: '#10b981' }}>●&nbsp;{hardwareConsoles} consoles</span>
-                      <span className="text-xs font-mono" style={{ color: '#f59e0b' }}>●&nbsp;{hardwareAccessories} accessories</span>
+                      <span className="text-xs font-mono" style={{ color: '#10b981' }}>●&nbsp;{hardwareOwned} owned</span>
+                      <span className="text-xs font-mono" style={{ color: '#f59e0b' }}>●&nbsp;{hardwareWanted} wanted</span>
+                      {hardwarePriority > 0 && <span className="text-xs font-mono" style={{ color: '#ef4444' }}>●&nbsp;{hardwarePriority} priority</span>}
                     </div>
                   )}
                 </div>
@@ -439,7 +443,7 @@ function App() {
           categories={catList}
           platform={platformFilter}
           search={hardwareSearch}
-          kind={hardwareKind}
+          status={hardwareStatus}
           addOpen={hardwareAddOpen}
           onAddClose={() => setHardwareAddOpen(false)}
           items={hardware.items}

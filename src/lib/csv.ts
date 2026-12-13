@@ -24,6 +24,8 @@ const HARDWARE_CSV_HEADERS = [
   'Purchase Price',
   'Image URL',
   'Notes',
+  'Acquired',
+  'Priority',
 ];
 
 export function generateBlankCSV(): string {
@@ -67,6 +69,8 @@ export function exportHardwareToCSV(items: Hardware[]): string {
     item.purchasePrice?.toString() ?? '',
     item.coverUrl ?? '',
     item.notes ?? '',
+    item.acquired !== false ? 'Yes' : 'No',
+    item.priority ? 'Yes' : 'No',
   ].map(escapeCSVField).join(','));
   return [HARDWARE_CSV_HEADERS.join(','), ...rows].join('\n');
 }
@@ -100,6 +104,13 @@ export function parseHardwareCSV(content: string): { items: Hardware[]; errors: 
     const priceText = get('purchase price').trim();
     const purchasePrice = priceText ? Number(priceText) : undefined;
     const coverUrl = get('image url').trim();
+    const acquiredText = get('acquired').trim().toLowerCase();
+    const priorityText = get('priority').trim().toLowerCase();
+    const parseOptionalBoolean = (value: string) => value === '' ? undefined
+      : ['yes', 'true', '1'].includes(value) ? true
+      : ['no', 'false', '0'].includes(value) ? false : null;
+    const acquired = parseOptionalBoolean(acquiredText);
+    const priority = parseOptionalBoolean(priorityText);
     const rowErrors: string[] = [];
     if (!name) rowErrors.push('name is required');
     if (!platform) rowErrors.push('platform is required');
@@ -111,6 +122,8 @@ export function parseHardwareCSV(content: string): { items: Hardware[]; errors: 
       rowErrors.push('purchase price must be a non-negative number');
     }
     if (coverUrl && !isValidCoverUrl(coverUrl)) rowErrors.push('image URL must be a valid HTTP or HTTPS URL');
+    if (acquired === null) rowErrors.push('acquired must be yes or no');
+    if (priority === null) rowErrors.push('priority must be yes or no');
     if (rowErrors.length || (kind !== 'console' && kind !== 'accessory')) {
       errors.push(`Line ${record.line}: ${rowErrors.join('; ')}.`);
       continue;
@@ -118,6 +131,8 @@ export function parseHardwareCSV(content: string): { items: Hardware[]; errors: 
     items.push({
       id: crypto.randomUUID(),
       name, platform, kind, quantity, purchasePrice,
+      ...(acquired === null || acquired === undefined ? {} : { acquired }),
+      ...(priority === null || priority === undefined ? {} : { priority }),
       serial: get('serial').trim() || undefined,
       coverUrl: coverUrl || undefined,
       notes: get('notes') || undefined,

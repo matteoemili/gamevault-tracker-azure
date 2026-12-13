@@ -97,10 +97,10 @@ test('hardware CSV exports all details and escapes special characters', () => {
       notes: 'First line\r\nSecond line' },
     { id: '2', name: 'Console', platform: 'CUSTOM', kind: 'console', quantity: 1 },
   ]);
-  assert.equal(csvText, 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes\n' +
-    '"Controller, ""special""",PS2,accessory,2,"A,B",0,https://example.com/image.jpg,"First line\r\nSecond line"\n' +
-    'Console,CUSTOM,console,1,,,,');
-  assert.equal(csv.exportHardwareToCSV([]), 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes');
+  assert.equal(csvText, 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes,Acquired,Priority\n' +
+    '"Controller, ""special""",PS2,accessory,2,"A,B",0,https://example.com/image.jpg,"First line\r\nSecond line",Yes,No\n' +
+    'Console,CUSTOM,console,1,,,,,Yes,No');
+  assert.equal(csv.exportHardwareToCSV([]), 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes,Acquired,Priority');
 });
 
 test('hardware CSV template can be filled and imported', () => {
@@ -127,12 +127,27 @@ test('hardware CSV imports exported records including multiline fields and remov
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.items.map(({ id, ...item }) => Object.fromEntries(
     Object.entries(item).filter(([, value]) => value !== undefined)
-  )), items.map(({ id, ...item }) => item));
+  )), items.map(({ id, ...item }) => ({ ...item, acquired: true, priority: false })));
   assert.notEqual(result.items[0].id, result.items[1].id);
   const reordered = csv.parseHardwareCSV('Quantity,Type,Platform,Name\r\n1,CONSOLE,PS1,Example\r\n');
   assert.deepEqual(reordered.errors, []);
   assert.equal(reordered.items[0].name, 'Example');
   assert.equal(reordered.items[0].kind, 'console');
+});
+
+test('hardware CSV preserves ownership and priority and accepts legacy files', () => {
+  const items = [
+    { id: '1', name: 'Wanted', platform: 'PS2', kind: 'console', quantity: 1, acquired: false, priority: true },
+    { id: '2', name: 'Owned', platform: 'PS2', kind: 'accessory', quantity: 1, acquired: true, priority: false },
+  ];
+  const result = csv.parseHardwareCSV(csv.exportHardwareToCSV(items));
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.items.map(({ acquired, priority }) => ({ acquired, priority })),
+    [{ acquired: false, priority: true }, { acquired: true, priority: false }]);
+  const legacy = csv.parseHardwareCSV('Name,Platform,Type,Quantity\nOld,PS1,console,1');
+  assert.deepEqual(legacy.errors, []);
+  assert.notEqual(legacy.items[0].acquired, false);
+  assert.match(csv.parseHardwareCSV('Name,Platform,Type,Quantity,Acquired,Priority\nBad,PS1,console,1,maybe,other').errors[0], /acquired.*priority/);
 });
 
 test('hardware CSV reports invalid headers, rows, and malformed quoting', () => {

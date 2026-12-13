@@ -56,6 +56,8 @@ test('hardware CRUD uses its own partition without affecting games', async () =>
   assert.deepEqual(await repository.list(), [item]);
   await repository.save({ ...item, serial: 'ABC-123' });
   assert.deepEqual(await repository.list(), [{ ...item, serial: 'ABC-123' }]);
+  await repository.save({ ...item, acquired: false, priority: true });
+  assert.deepEqual(await repository.list(), [{ ...item, acquired: false, priority: true }]);
   await repository.save({ ...item, quantity: 3, platform: 'PS1', purchasePrice: undefined, coverUrl: undefined });
   assert.deepEqual(await repository.list(), [{ id: 'hardware-1', name: 'Controller', platform: 'PS1',
     kind: 'accessory', quantity: 3, notes: 'Black' }]);
@@ -75,6 +77,8 @@ test('hardware rejects invalid or corrupt records and propagates storage failure
   await assert.rejects(repository.list(), /invalid data/);
   await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 0 }), /valid hardware/);
   await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 1, serial: 123 }), /valid hardware/);
+  await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 1, acquired: 'no' }), /valid hardware/);
+  await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 1, priority: 'yes' }), /valid hardware/);
   assert.equal(writes, 0);
   await assert.rejects(repository.remove('x'), /Storage unavailable/);
 });
@@ -108,11 +112,15 @@ test('hardware sections cover custom platforms and retain removed categories', (
   ]);
 });
 
-test('hardware search and type filters work together', () => {
+test('hardware search and ownership filters work together', () => {
   const console = { id: '1', name: 'PlayStation', platform: 'PS1', kind: 'console', quantity: 1, notes: 'Silver edition' };
-  const accessory = { id: '2', name: 'Controller', platform: 'PS1', kind: 'accessory', quantity: 1, notes: 'Silver' };
-  assert.equal(matchesHardwareFilters(console, ' SILVER ', 'console'), true);
-  assert.equal(matchesHardwareFilters(accessory, ' SILVER ', 'console'), false);
+  const accessory = { id: '2', name: 'Controller', platform: 'PS1', kind: 'accessory', quantity: 1, notes: 'Silver', acquired: false, priority: true };
+  assert.equal(matchesHardwareFilters(console, ' SILVER ', 'owned'), true);
+  assert.equal(matchesHardwareFilters(accessory, ' SILVER ', 'owned'), false);
+  assert.equal(matchesHardwareFilters(accessory, 'silver', 'wanted'), true);
+  assert.equal(matchesHardwareFilters(accessory, 'silver', 'priority'), true);
+  assert.equal(matchesHardwareFilters({ ...accessory, priority: false }, '', 'priority'), false);
+  assert.equal(matchesHardwareFilters({ ...accessory, acquired: true }, '', 'priority'), false);
   assert.equal(matchesHardwareFilters(accessory, 'accessory', 'all'), true);
   assert.equal(matchesHardwareFilters(console, 'controller', 'all'), false);
 });
@@ -136,6 +144,13 @@ test('hardware cards retain details and actions across all themes', () => {
       const singleHtml = renderToStaticMarkup(React.createElement(ThemeProvider, null,
         React.createElement(HardwareCard, { item: { ...item, quantity: 1 }, available: true, onEdit() {}, onDelete() {} })));
       assert.doesNotMatch(singleHtml, /quantity/i, `${theme} should hide quantity for a single item`);
+      const priorityHtml = renderToStaticMarkup(React.createElement(ThemeProvider, null,
+        React.createElement(HardwareCard, { item: { ...item, acquired: false, priority: true }, available: true, onEdit() {}, onDelete() {} })));
+      assert.match(priorityHtml, /status-priority/);
+      assert.match(priorityHtml, /priority/i);
+      const wantedHtml = renderToStaticMarkup(React.createElement(ThemeProvider, null,
+        React.createElement(HardwareCard, { item: { ...item, acquired: false }, available: true, onEdit() {}, onDelete() {} })));
+      assert.match(wantedHtml, /status-wanted/);
     }
   } finally {
     if (previousStorage === undefined) delete globalThis.localStorage;
@@ -152,7 +167,7 @@ test('hardware collection shows one unlabelled grid and filters by platform', ()
   ];
   const render = platform => renderToStaticMarkup(React.createElement(ThemeProvider, null,
     React.createElement(HardwareCollection, {
-      categories, items, platform, search: '', kind: 'all', addOpen: false, loading: false,
+      categories, items, platform, search: '', status: 'all', addOpen: false, loading: false,
       saving: false, onAddClose() {}, onRetry() {}, onSave() {}, onDelete() {},
     })));
   const all = render('all');
