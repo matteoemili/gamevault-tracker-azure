@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { DownloadSimple, Pencil, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { hardwareSections } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
-import { downloadCSV, exportHardwareToCSV, parseHardwareCSV } from '@/lib/csv';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
 import { CoverImage } from './CoverImage';
@@ -27,58 +26,19 @@ interface HardwareCollectionProps {
   onRetry: () => void;
   onSave: (item: Hardware) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onImport: (items: Hardware[]) => Promise<{ saved: number; error?: string }>;
 }
 
 export function HardwareCollection({
-  categories, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete, onImport,
+  categories, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete,
 }: HardwareCollectionProps) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
   const [deleting, setDeleting] = useState<Hardware | null>(null);
-  const [importReview, setImportReview] = useState<{ items: Hardware[]; errors: string[] } | null>(null);
-  const [importError, setImportError] = useState('');
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const sections = useMemo(() => hardwareSections(categories, items), [categories, items]);
   const query = search.trim().toLowerCase();
   const available = !loading && !loadError && !saving;
   const visibleSections = sections.filter(section => platform === 'all' || section.id === platform);
-
-  const exportHardware = () => {
-    downloadCSV(exportHardwareToCSV(items), `hardware-collection-${new Date().toISOString().split('T')[0]}.csv`);
-    toast.success(`Exported ${items.length} hardware ${items.length === 1 ? 'item' : 'items'}`);
-  };
-
-  const readImport = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      setImportError('');
-      setImportReview(parseHardwareCSV(await file.text()));
-    } catch (error) {
-      toast.error('Could not read hardware CSV', {
-        description: error instanceof Error ? error.message : 'Please try again.',
-      });
-    }
-  };
-
-  const importHardware = async () => {
-    if (!importReview || importReview.errors.length || !importReview.items.length) return;
-    const result = await onImport(importReview.items);
-    if (result.error) {
-      setImportReview({ items: importReview.items.slice(result.saved), errors: [] });
-      setImportError(`Imported ${result.saved} of ${importReview.items.length} items. ${result.error}`);
-      toast.error('Hardware import incomplete', {
-        description: `Imported ${result.saved} of ${importReview.items.length} items. ${result.error}`,
-      });
-    } else {
-      setImportReview(null);
-      setImportError('');
-      toast.success(`Imported ${result.saved} hardware ${result.saved === 1 ? 'item' : 'items'}`);
-    }
-  };
 
   const deleteItem = async () => {
     if (!deleting) return;
@@ -103,15 +63,6 @@ export function HardwareCollection({
             <p className="text-xs text-muted-foreground">Game CSV imports and exports do not include hardware.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden"
-              onChange={event => void readImport(event)} />
-            <Button variant="outline" disabled={!available} onClick={() => fileInput.current?.click()}>
-              <UploadSimple size={16} className="mr-1" /> Import Hardware
-            </Button>
-            <Button variant="outline" disabled={!available || items.length === 0}
-              onClick={exportHardware} title="Export all hardware as CSV">
-              <DownloadSimple size={16} className="mr-1" /> Export Hardware
-            </Button>
             <Button
               disabled={!available || categories.length === 0}
               onClick={() => setDraft({ platform: categories.some(category => category.id === platform) ? platform : categories[0].id })}
@@ -206,35 +157,6 @@ export function HardwareCollection({
           onSave={onSave}
         />
       )}
-      <Dialog open={!!importReview} onOpenChange={open => { if (!open && !saving) setImportReview(null); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Import Hardware</DialogTitle>
-            <DialogDescription>
-              Imports add new records and can create duplicates. Unknown platforms remain visible as removed categories.
-            </DialogDescription>
-          </DialogHeader>
-          {importReview && (
-            <div className="space-y-2">
-              <p>{importReview.items.length} {importReview.items.length === 1 ? 'item' : 'items'} ready to import.</p>
-              {importReview.errors.length > 0 && (
-                <div role="alert" className="max-h-48 overflow-y-auto text-sm text-destructive">
-                  <p>Correct these errors before importing:</p>
-                  <ul className="list-disc pl-5">
-                    {importReview.errors.map((error, index) => <li key={index}>{error}</li>)}
-                  </ul>
-                </div>
-              )}
-              {importError && <p role="alert" className="text-sm text-destructive">{importError} Retry to import the remaining items.</p>}
-            </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={saving} onClick={() => setImportReview(null)}>Cancel</Button>
-            <Button type="button" disabled={saving || !importReview?.items.length || !!importReview.errors.length}
-              onClick={() => void importHardware()}>{saving ? 'Importing...' : 'Import Hardware'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       <AlertDialog open={!!deleting} onOpenChange={open => { if (!open && !saving) setDeleting(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

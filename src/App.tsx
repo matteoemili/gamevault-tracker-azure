@@ -179,6 +179,12 @@ function App() {
     && platformFilter !== 'all' && platformCounts[platformFilter] === 0
     ? catList.find(category => category.id === platformFilter)
     : undefined;
+  const hardwareMenuProps = {
+    hardwareItems: hardware.items,
+    hardwareAvailable: !hardware.loading && !hardware.loadError && !hardware.saving && !categoriesLoading && !categoriesError,
+    hardwareSaving: hardware.saving,
+    onImportHardware: hardware.importItems,
+  };
 
   const gridClass = theme === 'dashboard-pro'
     ? 'grid grid-cols-1 lg:grid-cols-2 gap-2'
@@ -200,7 +206,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
-                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
+                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
                 <Button onClick={handleAddNew} size="sm" className="font-mono text-xs">
                   <Plus size={12} className="mr-1" /> INSERT GAME
                 </Button>
@@ -255,7 +261,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
-                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
+                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
                 <Button onClick={handleAddNew}><Plus size={16} className="mr-1.5" /> Add Game</Button>
               </div>
             </div>
@@ -326,7 +332,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
-                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
+                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
                 <Button onClick={handleAddNew} size="sm">
                   <Plus size={14} className="mr-1" /> Add Game
                 </Button>
@@ -387,7 +393,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
-                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
+                <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
                 <Button onClick={handleAddNew} size="sm" className="h-7 text-xs px-3">
                   <Plus size={12} className="mr-1" /> New Game
                 </Button>
@@ -486,7 +492,6 @@ function App() {
           onRetry={categoriesError ? () => window.location.reload() : hardware.retry}
           onSave={hardware.save}
           onDelete={hardware.remove}
-          onImport={hardware.importItems}
         />
       )}
 
