@@ -12,10 +12,19 @@ fi
 
 SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
 
+# Generated preview hostnames change per deployment; prune stale ones so rules
+# do not accumulate past Azure's 5-rule limit. The stable default hostname stays.
+KEEP_ARGS=()
+if [ -n "${STATIC_WEB_APP_DEFAULT_HOSTNAME:-}" ]; then
+  KEEP_ARGS=(--keep-origin "https://${STATIC_WEB_APP_DEFAULT_HOSTNAME}")
+fi
+
 ./scripts/cors-add-origin.sh \
   --storage-account-name "$STORAGE_ACCOUNT" \
   --resource-group "$AZURE_RESOURCE_GROUP" \
   --subscription-id "$SUBSCRIPTION_ID" \
-  --origin "https://${DEPLOYED_HOSTNAME}"
+  --origin "https://${DEPLOYED_HOSTNAME}" \
+  --prune-suffix ".azurestaticapps.net" \
+  "${KEEP_ARGS[@]}"
 
 echo "✅ Table Storage CORS allows https://${DEPLOYED_HOSTNAME}"
