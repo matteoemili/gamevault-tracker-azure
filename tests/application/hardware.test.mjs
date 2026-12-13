@@ -42,6 +42,8 @@ test('hardware CRUD uses its own partition without affecting games', async () =>
     purchasePrice: 19.99, coverUrl: 'https://example.com/controller.jpg', notes: 'Black' };
   await repository.save(item);
   assert.deepEqual(await repository.list(), [item]);
+  await repository.save({ ...item, serial: 'ABC-123' });
+  assert.deepEqual(await repository.list(), [{ ...item, serial: 'ABC-123' }]);
   await repository.save({ ...item, quantity: 3, platform: 'PS1', purchasePrice: undefined, coverUrl: undefined });
   assert.deepEqual(await repository.list(), [{ id: 'hardware-1', name: 'Controller', platform: 'PS1',
     kind: 'accessory', quantity: 3, notes: 'Black' }]);
@@ -60,6 +62,7 @@ test('hardware rejects invalid or corrupt records and propagates storage failure
   const repository = new HardwareRepository(service, 'games');
   await assert.rejects(repository.list(), /invalid data/);
   await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 0 }), /valid hardware/);
+  await assert.rejects(repository.save({ id: 'x', name: 'Controller', platform: 'PS2', kind: 'accessory', quantity: 1, serial: 123 }), /valid hardware/);
   assert.equal(writes, 0);
   await assert.rejects(repository.remove('x'), /Storage unavailable/);
 });

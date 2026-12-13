@@ -25,6 +25,7 @@ export interface Hardware {
   platform: Platform;
   kind: 'console' | 'accessory';
   quantity: number;
+  serial?: string;
   purchasePrice?: number;
   coverUrl?: string;
   notes?: string;

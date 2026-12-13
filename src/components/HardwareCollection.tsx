@@ -132,6 +132,9 @@ export function HardwareCollection({
                           <p className="text-sm text-muted-foreground">
                             {item.kind === 'console' ? 'Console' : 'Accessory'} · Quantity: {item.quantity}
                           </p>
+                          {item.serial && (
+                            <p className="break-all text-sm text-muted-foreground">Serial number: {item.serial}</p>
+                          )}
                           {item.purchasePrice != null && (
                             <p className="text-sm text-muted-foreground">Paid: £{item.purchasePrice.toFixed(2)}</p>
                           )}
@@ -193,6 +196,7 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
   const [platform, setPlatform] = useState(item?.platform ?? initialPlatform);
   const [kind, setKind] = useState<Hardware['kind']>(item?.kind ?? 'console');
   const [quantity, setQuantity] = useState(String(item?.quantity ?? 1));
+  const [serial, setSerial] = useState(item?.serial ?? '');
   const [purchasePrice, setPurchasePrice] = useState(item?.purchasePrice?.toString() ?? '');
   const [coverUrl, setCoverUrl] = useState(item?.coverUrl ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
@@ -218,6 +222,7 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
         platform,
         kind,
         quantity: count,
+        serial: serial.trim() || undefined,
         purchasePrice: price,
         coverUrl: imageUrl || undefined,
         notes: notes.trim() || undefined,
@@ -271,6 +276,10 @@ function HardwareDialog({ categories, initialPlatform, item, saving, onClose, on
             <Label htmlFor="hardware-quantity">Quantity *</Label>
             <Input id="hardware-quantity" type="number" min="1" step="1" value={quantity}
               onChange={event => setQuantity(event.target.value)} required />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="hardware-serial">Serial Number</Label>
+            <Input id="hardware-serial" value={serial} onChange={event => setSerial(event.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="hardware-price">Purchase Price</Label>
