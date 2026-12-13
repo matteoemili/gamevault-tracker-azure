@@ -141,7 +141,7 @@ if [ -f "$DIRECT_WORKFLOW" ] && [ -f "$FRONT_DOOR_WORKFLOW" ]; then
   # Instance resources are shared between the two pipelines, so their
   # infrastructure concurrency key must match to prevent concurrent mutation.
   require_file_text "simplified workflow serializes against the Front Door pipeline" \
-    "$DIRECT_WORKFLOW" 'group: instance-infrastructure-${{ github.event.inputs.instance_id || github.event.pull_request.number || github.ref_name }}'
+    "$DIRECT_WORKFLOW" "&& '49d433f9' || github.event.inputs.instance_id || github.event.pull_request.number || github.ref_name }}"
 
   # Reuse of the existing instance deployment path, not a second implementation.
   require_file_text "simplified workflow reuses instance determination" \

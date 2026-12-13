@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 set -e
 
+. "$(dirname "$0")/../../lib/production.sh"
+
+if [ "${PERSISTENT_PRODUCTION:-false}" = "true" ]; then
+  exec ./scripts/pipeline/infrastructure/resolve-production.sh
+fi
+
+if [ "$(printf '%s' "${AZURE_RESOURCE_GROUP:-}" | tr '[:upper:]' '[:lower:]')" = "$PRODUCTION_RESOURCE_GROUP" ]; then
+  echo "::error::Refusing to deploy Bicep to the production resource group."
+  exit 1
+fi
+
 echo "🚀 Deploying infrastructure..."
 echo "Instance ID: $INSTANCE_ID"
 echo "Environment: $DEPLOYMENT_ENVIRONMENT"

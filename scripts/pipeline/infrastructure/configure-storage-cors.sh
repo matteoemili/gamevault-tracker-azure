@@ -5,13 +5,9 @@ echo "🌐 Configuring CORS for Table Service..."
 echo "Storage Account: $STORAGE_ACCOUNT"
 echo "Allowed Origin: $WEB_APP_URL"
 
-az storage cors add \
-  --account-name "$STORAGE_ACCOUNT" \
-  --services t \
-  --methods GET POST PUT DELETE OPTIONS PATCH \
-  --origins "$WEB_APP_URL" \
-  --allowed-headers "*" \
-  --exposed-headers "*" \
-  --max-age 3600
+./scripts/cors-add-origin.sh \
+  --storage-account-name "$STORAGE_ACCOUNT" \
+  --resource-group "$AZURE_RESOURCE_GROUP" \
+  --origin "$WEB_APP_URL"
 
 echo "✅ CORS configured successfully"

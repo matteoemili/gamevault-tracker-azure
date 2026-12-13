@@ -40,6 +40,12 @@ DEFAULT_LOCATION="westeurope"
 ENVIRONMENT="${1:-$DEFAULT_ENVIRONMENT}"
 RESOURCE_GROUP="${2:-$DEFAULT_RESOURCE_GROUP}"
 LOCATION="${3:-$DEFAULT_LOCATION}"
+. "$SCRIPT_DIR/lib/production.sh"
+
+if [[ "$ENVIRONMENT" == "prod" ]] || [ "$(printf '%s' "$RESOURCE_GROUP" | tr '[:upper:]' '[:lower:]')" = "$PRODUCTION_RESOURCE_GROUP" ]; then
+    echo "ERROR: Production must be deployed through the pinned main-branch workflow; this script cannot modify the production resource group." >&2
+    exit 1
+fi
 
 # Determine parameters file based on environment
 if [[ "$ENVIRONMENT" == "prod" ]]; then
