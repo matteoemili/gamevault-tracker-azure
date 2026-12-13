@@ -96,6 +96,7 @@ for scenario in wrong-host multiple-accounts missing-table; do
   fi
 done
 
+: > "$AZ_CALLS"
 if RESOURCE_GROUP=rg-gamevault-49d433f9 bash scripts/pipeline/pull-request/delete-resource-group.sh >/dev/null 2>&1 ||
    PERSISTENT_PRODUCTION=false bash scripts/pipeline/infrastructure/create-resource-group.sh >/dev/null 2>&1 ||
    PERSISTENT_PRODUCTION=false bash scripts/pipeline/infrastructure/deploy-infrastructure.sh >/dev/null 2>&1 ||
@@ -103,6 +104,10 @@ if RESOURCE_GROUP=rg-gamevault-49d433f9 bash scripts/pipeline/pull-request/delet
    bash scripts/deploy-infra.sh dev rg-gamevault-49d433f9 >/dev/null 2>&1 ||
    bash scripts/deploy-infra.sh prod rg-gamevault-other >/dev/null 2>&1; then
   echo "Production protection was bypassed" >&2
+  exit 1
+fi
+if [ -s "$AZ_CALLS" ]; then
+  echo "Production rejection attempted Azure commands" >&2
   exit 1
 fi
 
