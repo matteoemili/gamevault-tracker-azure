@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 let server;
 let HardwareRepository;
 let hardwareSections;
+let matchesHardwareFilters;
 
 before(async () => {
   server = await createServer({
@@ -12,7 +13,7 @@ before(async () => {
     optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, ws: false },
   });
-  ({ HardwareRepository, hardwareSections } = await server.ssrLoadModule('/src/lib/hardware.ts'));
+  ({ HardwareRepository, hardwareSections, matchesHardwareFilters } = await server.ssrLoadModule('/src/lib/hardware.ts'));
 });
 
 after(async () => {
@@ -94,4 +95,13 @@ test('hardware sections cover custom platforms and retain removed categories', (
     { id: 'CUSTOM', name: 'Custom console', removed: false },
     { id: 'OLD', name: 'OLD (removed category)', removed: true },
   ]);
+});
+
+test('hardware search and type filters work together', () => {
+  const console = { id: '1', name: 'PlayStation', platform: 'PS1', kind: 'console', quantity: 1, notes: 'Silver edition' };
+  const accessory = { id: '2', name: 'Controller', platform: 'PS1', kind: 'accessory', quantity: 1, notes: 'Silver' };
+  assert.equal(matchesHardwareFilters(console, ' SILVER ', 'console'), true);
+  assert.equal(matchesHardwareFilters(accessory, ' SILVER ', 'console'), false);
+  assert.equal(matchesHardwareFilters(accessory, 'accessory', 'all'), true);
+  assert.equal(matchesHardwareFilters(console, 'controller', 'all'), false);
 });

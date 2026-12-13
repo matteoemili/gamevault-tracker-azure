@@ -4,6 +4,12 @@ import { isValidCoverUrl } from './covers';
 
 export const HARDWARE_PARTITION = 'hardware';
 
+export function matchesHardwareFilters(item: Hardware, search: string, kind: 'all' | Hardware['kind']) {
+  const query = search.trim().toLowerCase();
+  return (kind === 'all' || item.kind === kind)
+    && (!query || `${item.name} ${item.kind} ${item.notes || ''}`.toLowerCase().includes(query));
+}
+
 export function hardwareSections(categories: { id: string; name: string }[], items: Hardware[]) {
   const known = new Set(categories.map(category => category.id));
   const missing = [...new Set(items.map(item => item.platform).filter(id => !known.has(id)))];

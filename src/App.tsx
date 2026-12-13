@@ -4,17 +4,17 @@ import { useAzureTableList } from '@/hooks/use-azure-table';
 import { useHardware } from '@/hooks/use-hardware';
 import { getAzureConfig } from '@/lib/azure-config';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Game, Platform } from '@/lib/types';
+import { Game, Hardware, Platform } from '@/lib/types';
 import { GameCard } from '@/components/GameCard';
 import { HardwareCollection } from '@/components/HardwareCollection';
+import { CollectionFilters } from '@/components/CollectionFilters';
 import { EmptyCategoryState } from '@/components/EmptyCategoryState';
 import { GameDialog } from '@/components/GameDialog';
 import { ImportExportMenu } from '@/components/ImportExportMenu';
 import { PlatformCategory } from '@/components/CategoryDialog';
 import { DEFAULT_CATEGORIES } from '@/lib/categories';
-import { Plus, MagnifyingGlass, FunnelSimple } from '@phosphor-icons/react';
+import { hardwareSections } from '@/lib/hardware';
+import { Plus } from '@phosphor-icons/react';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { CollectionThemeControls, type Collection } from '@/components/CollectionThemeControls';
@@ -31,6 +31,9 @@ function App() {
   const hardware = useHardware(azureConfig);
   const [collection, setCollection] = useState<Collection>('games');
   const [searchQuery, setSearchQuery] = useState('');
+  const [hardwareSearch, setHardwareSearch] = useState('');
+  const [hardwareKind, setHardwareKind] = useState<'all' | Hardware['kind']>('all');
+  const [hardwareAddOpen, setHardwareAddOpen] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<Platform | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -185,10 +188,31 @@ function App() {
     hardwareSaving: hardware.saving,
     onImportHardware: hardware.importItems,
   };
-  const addGameButton = (
-    <Button className="ml-auto shrink-0" onClick={handleAddNew}>
-      <Plus size={16} className="mr-1.5" /> Add Game
-    </Button>
+  const hardwareCategories = hardwareSections(catList, hardware.items);
+  const hardwareCounts: Record<string, number> = { all: hardware.items.length };
+  hardwareCategories.forEach(category => { hardwareCounts[category.id] = 0; });
+  hardware.items.forEach(item => { hardwareCounts[item.platform]++; });
+  const hardwareConsoles = hardware.items.filter(item => item.kind === 'console').length;
+  const hardwareAccessories = hardware.items.length - hardwareConsoles;
+  const hardwareAvailable = !hardware.loading && !hardware.loadError && !hardware.saving && !categoriesLoading && !categoriesError;
+  const filters = (
+    <CollectionFilters
+      theme={theme}
+      collection={collection}
+      search={collection === 'games' ? searchQuery : hardwareSearch}
+      onSearchChange={collection === 'games' ? setSearchQuery : setHardwareSearch}
+      status={collection === 'games' ? statusFilter : hardwareKind}
+      onStatusChange={value => {
+        if (collection === 'games' && (value === 'all' || value === 'owned' || value === 'wanted' || value === 'priority')) setStatusFilter(value);
+        if (collection === 'hardware' && (value === 'all' || value === 'console' || value === 'accessory')) setHardwareKind(value);
+      }}
+      platform={platformFilter}
+      onPlatformChange={setPlatformFilter}
+      categories={collection === 'games' ? catList : hardwareCategories}
+      counts={collection === 'games' ? platformCounts : hardwareCounts}
+      onAdd={collection === 'games' ? handleAddNew : () => setHardwareAddOpen(true)}
+      addDisabled={collection === 'hardware' && (!hardwareAvailable || catList.length === 0)}
+    />
   );
 
   const gridClass = theme === 'dashboard-pro'
@@ -222,34 +246,14 @@ function App() {
                 {stats.priority > 0 && <span>PRIORITY: <span style={{ color: '#fb923c' }}>{stats.priority}</span></span>}
               </div>
             )}
-            {collection === 'games' && <>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2" size={14} style={{ color: 'var(--muted-foreground)' }} />
-                <Input placeholder="SEARCH_QUERY..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-9" />
+            {collection === 'hardware' && hardware.items.length > 0 && (
+              <div className="font-mono text-xs mb-4 flex gap-4" style={{ color: 'var(--muted-foreground)' }}>
+                <span>TOTAL: <span style={{ color: '#a78bfa' }}>{hardware.items.length}</span></span>
+                <span>CONSOLES: <span style={{ color: '#4ade80' }}>{hardwareConsoles}</span></span>
+                <span>ACCESSORIES: <span style={{ color: '#a78bfa' }}>{hardwareAccessories}</span></span>
               </div>
-              <Select value={statusFilter} onValueChange={v => setStatusFilter(v as StatusFilter)}>
-                <SelectTrigger className="w-full sm:w-44"><FunnelSimple size={14} className="mr-2" /><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">ALL</SelectItem>
-                  <SelectItem value="owned">ACQUIRED</SelectItem>
-                  <SelectItem value="wanted">HUNTING</SelectItem>
-                  <SelectItem value="priority">PRIORITY</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="mt-3 flex items-start gap-3">
-              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                {[{ id: 'all', name: 'ALL' }, ...catList.map(c => ({ id: c.id, name: c.name.toUpperCase() }))].map(p => (
-                  <Button key={p.id} variant={platformFilter === p.id ? 'default' : 'outline'} onClick={() => setPlatformFilter(p.id as Platform | 'all')} size="sm"
-                    className="font-mono text-xs h-7 px-3">
-                    [{p.name}] ({platformCounts[p.id] ?? 0})
-                  </Button>
-                ))}
-              </div>
-              {addGameButton}
-            </div>
-            </>}
+            )}
+            {filters}
           </div>
         </header>
       )}
@@ -277,35 +281,14 @@ function App() {
                 {stats.priority > 0 && <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#f59e0b' }} />{stats.priority} priority</span>}
               </div>
             )}
-            {collection === 'games' && <>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} />
-                <Input placeholder="Search your collection…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-10" />
+            {collection === 'hardware' && hardware.items.length > 0 && (
+              <div className="stats-bar mb-5">
+                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#6366f1' }} />{hardware.items.length} hardware</span>
+                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#22c55e' }} />{hardwareConsoles} consoles</span>
+                <span className="stats-bar-item"><span className="stats-bar-dot" style={{ background: '#a78bfa' }} />{hardwareAccessories} accessories</span>
               </div>
-              <Select value={statusFilter} onValueChange={v => setStatusFilter(v as StatusFilter)}>
-                <SelectTrigger className="w-full sm:w-44"><FunnelSimple size={15} className="mr-2" /><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All games</SelectItem>
-                  <SelectItem value="owned">Owned</SelectItem>
-                  <SelectItem value="wanted">Wishlist</SelectItem>
-                  <SelectItem value="priority">Priority</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="mt-4 flex items-start gap-3">
-              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-                {[{ id: 'all', name: 'All' }, ...catList].map(p => (
-                  <Button key={'id' in p ? p.id : ''} variant={platformFilter === ('id' in p ? p.id : '') ? 'default' : 'ghost'}
-                    onClick={() => setPlatformFilter(('id' in p ? p.id : 'all') as Platform | 'all')} size="sm"
-                    className="rounded-full text-xs h-7 px-4">
-                    {'name' in p ? p.name : 'All'} {platformCounts[('id' in p ? p.id : 'all')] ?? 0}
-                  </Button>
-                ))}
-              </div>
-              {addGameButton}
-            </div>
-            </>}
+            )}
+            {filters}
           </div>
         </header>
       )}
@@ -335,6 +318,17 @@ function App() {
                     {stats.wanted} wanted
                   </span>
                 </>}
+                {collection === 'hardware' && hardware.items.length > 0 && <>
+                  <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
+                    <span className="stats-bar-dot" style={{ background: '#b45309' }} />{hardware.items.length} entries
+                  </span>
+                  <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
+                    <span className="stats-bar-dot" style={{ background: '#166534' }} />{hardwareConsoles} consoles
+                  </span>
+                  <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
+                    <span className="stats-bar-dot" style={{ background: '#92400e' }} />{hardwareAccessories} accessories
+                  </span>
+                </>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
@@ -342,36 +336,7 @@ function App() {
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
               </div>
             </div>
-            {collection === 'games' && <>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2" size={14} style={{ color: 'var(--muted-foreground)' }} />
-                <Input placeholder="Search entries…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-10" />
-              </div>
-              <Select value={statusFilter} onValueChange={v => setStatusFilter(v as StatusFilter)}>
-                <SelectTrigger className="w-full sm:w-44"><FunnelSimple size={14} className="mr-2" /><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Entries</SelectItem>
-                  <SelectItem value="owned">Owned</SelectItem>
-                  <SelectItem value="wanted">Wanted</SelectItem>
-                  <SelectItem value="priority">Priority</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="mt-3 flex items-start gap-3">
-              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-                <Button variant={platformFilter === 'all' ? 'default' : 'outline'} onClick={() => setPlatformFilter('all')} size="sm">
-                  All ({platformCounts.all})
-                </Button>
-                {catList.map(c => (
-                  <Button key={c.id} variant={platformFilter === c.id ? 'default' : 'outline'} onClick={() => setPlatformFilter(c.id as Platform)} size="sm">
-                    {c.name} ({platformCounts[c.id] || 0})
-                  </Button>
-                ))}
-              </div>
-              {addGameButton}
-            </div>
-            </>}
+            {filters}
           </div>
         </header>
       )}
@@ -395,6 +360,13 @@ function App() {
                       {stats.priority > 0 && <span className="text-xs font-mono" style={{ color: '#ef4444' }}>●&nbsp;{stats.priority} priority</span>}
                     </div>
                   )}
+                  {collection === 'hardware' && hardware.items.length > 0 && (
+                    <div className="flex items-center gap-3 mt-0.5">
+                      <span className="text-xs font-mono" style={{ color: 'var(--muted-foreground)' }}>{hardware.items.length} hardware</span>
+                      <span className="text-xs font-mono" style={{ color: '#10b981' }}>●&nbsp;{hardwareConsoles} consoles</span>
+                      <span className="text-xs font-mono" style={{ color: '#f59e0b' }}>●&nbsp;{hardwareAccessories} accessories</span>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -404,35 +376,11 @@ function App() {
               </div>
             </div>
           </div>
-          {collection === 'games' && <div style={{ borderTop: '1px solid var(--border)' }}>
+          <div style={{ borderTop: '1px solid var(--border)' }}>
             <div className="container mx-auto px-4 py-2 max-w-7xl">
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1">
-                  <MagnifyingGlass className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={13} />
-                  <Input placeholder="Filter games…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-8 h-7 text-xs" />
-                </div>
-                <Select value={statusFilter} onValueChange={v => setStatusFilter(v as StatusFilter)}>
-                  <SelectTrigger className="w-full sm:w-36 h-7 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="owned">Owned</SelectItem>
-                    <SelectItem value="wanted">Wanted</SelectItem>
-                    <SelectItem value="priority">Priority</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <Select value={platformFilter} onValueChange={v => setPlatformFilter(v as Platform | 'all')}>
-                  <SelectTrigger className="min-w-0 flex-1 sm:w-36 sm:flex-none h-7 text-xs"><SelectValue placeholder="Platform" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All platforms</SelectItem>
-                    {catList.map(c => <SelectItem key={c.id} value={c.id}>{c.name} ({platformCounts[c.id] || 0})</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                {addGameButton}
-              </div>
+              {filters}
             </div>
-          </div>}
+          </div>
         </header>
       )}
 
@@ -491,7 +439,10 @@ function App() {
         <HardwareCollection
           categories={catList}
           platform={platformFilter}
-          onPlatformChange={setPlatformFilter}
+          search={hardwareSearch}
+          kind={hardwareKind}
+          addOpen={hardwareAddOpen}
+          onAddClose={() => setHardwareAddOpen(false)}
           items={hardware.items}
           loading={hardware.loading || categoriesLoading}
           loadError={categoriesError ? `Could not load categories: ${categoriesError.message}` : hardware.loadError}

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { hardwareSections } from '@/lib/hardware';
+import { hardwareSections, matchesHardwareFilters } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
@@ -18,7 +18,10 @@ import { CoverImage } from './CoverImage';
 interface HardwareCollectionProps {
   categories: PlatformCategory[];
   platform: string;
-  onPlatformChange: (platform: string) => void;
+  search: string;
+  kind: 'all' | Hardware['kind'];
+  addOpen: boolean;
+  onAddClose: () => void;
   items: Hardware[];
   loading: boolean;
   loadError?: string;
@@ -29,9 +32,8 @@ interface HardwareCollectionProps {
 }
 
 export function HardwareCollection({
-  categories, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete,
+  categories, platform, search, kind, addOpen, onAddClose, items, loading, loadError, saving, onRetry, onSave, onDelete,
 }: HardwareCollectionProps) {
-  const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
   const [deleting, setDeleting] = useState<Hardware | null>(null);
 
@@ -39,6 +41,9 @@ export function HardwareCollection({
   const query = search.trim().toLowerCase();
   const available = !loading && !loadError && !saving;
   const visibleSections = sections.filter(section => platform === 'all' || section.id === platform);
+  const activeDraft = draft ?? (addOpen && categories.length > 0
+    ? { platform: categories.some(category => category.id === platform) ? platform : categories[0].id }
+    : null);
 
   const deleteItem = async () => {
     if (!deleting) return;
@@ -56,31 +61,6 @@ export function HardwareCollection({
   return (
     <>
       <main className="container mx-auto max-w-7xl px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold">Hardware Collection</h2>
-            <p className="text-sm text-muted-foreground">Owned consoles and accessories by platform</p>
-            <p className="text-xs text-muted-foreground">Game CSV imports and exports do not include hardware.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              disabled={!available || categories.length === 0}
-              onClick={() => setDraft({ platform: categories.some(category => category.id === platform) ? platform : categories[0].id })}
-            >
-              <Plus size={16} className="mr-1" /> Add Hardware
-            </Button>
-          </div>
-        </div>
-        <div className="mt-4 mb-6 flex flex-col gap-3 sm:flex-row">
-          <Input aria-label="Search hardware" placeholder="Search hardware..." value={search} onChange={event => setSearch(event.target.value)} />
-          <Select value={platform} onValueChange={onPlatformChange}>
-            <SelectTrigger aria-label="Hardware platform" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All platforms</SelectItem>
-              {sections.map(section => <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
         {loading ? (
           <p role="status" className="text-muted-foreground">Loading hardware...</p>
         ) : loadError ? (
@@ -91,8 +71,7 @@ export function HardwareCollection({
         ) : visibleSections.length === 0 ? (
           <p className="text-muted-foreground">No matching platform. Select another platform or add a category in Games.</p>
         ) : visibleSections.map(section => {
-          const matching = items.filter(item => item.platform === section.id &&
-            (!query || `${item.name} ${item.kind} ${item.notes || ''}`.toLowerCase().includes(query)))
+          const matching = items.filter(item => item.platform === section.id && matchesHardwareFilters(item, search, kind))
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
           return (
             <section key={section.id} className="mb-8" aria-label={`${section.name} hardware`}>
@@ -105,7 +84,7 @@ export function HardwareCollection({
                 )}
               </div>
               {matching.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{query ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
+                <p className="text-sm text-muted-foreground">{query || kind !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {matching.map(item => (
@@ -147,13 +126,13 @@ export function HardwareCollection({
         })}
       </main>
 
-      {draft && (
+      {activeDraft && (
         <HardwareDialog
           categories={categories}
-          initialPlatform={draft.platform}
-          item={draft.item}
+          initialPlatform={activeDraft.platform}
+          item={'item' in activeDraft ? activeDraft.item : undefined}
           saving={saving}
-          onClose={() => setDraft(null)}
+          onClose={() => { setDraft(null); onAddClose(); }}
           onSave={onSave}
         />
       )}
