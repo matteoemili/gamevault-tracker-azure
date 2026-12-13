@@ -90,6 +90,19 @@ test('custom covers take precedence and preserve automatic and placeholder fallb
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', 'javascript:alert(1)'), [automatic]);
 });
 
+test('hardware CSV exports all details and escapes special characters', () => {
+  const csvText = csv.exportHardwareToCSV([
+    { id: '1', name: 'Controller, "special"', platform: 'PS2', kind: 'accessory', quantity: 2,
+      serial: 'A,B', purchasePrice: 0, coverUrl: 'https://example.com/image.jpg',
+      notes: 'First line\r\nSecond line' },
+    { id: '2', name: 'Console', platform: 'CUSTOM', kind: 'console', quantity: 1 },
+  ]);
+  assert.equal(csvText, 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes\n' +
+    '"Controller, ""special""",PS2,accessory,2,"A,B",0,https://example.com/image.jpg,"First line\r\nSecond line"\n' +
+    'Console,CUSTOM,console,1,,,,');
+  assert.equal(csv.exportHardwareToCSV([]), 'Name,Platform,Type,Quantity,Serial,Purchase Price,Image URL,Notes');
+});
+
 test('CSV preserves custom cover URLs and remains compatible with older files', () => {
   const url = 'https://example.com/cover.jpg?size=large,small';
   const game = { id: '1', name: 'Example', platform: 'PS1', acquired: false, coverUrl: url };

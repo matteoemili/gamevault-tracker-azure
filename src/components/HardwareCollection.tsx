@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash } from '@phosphor-icons/react';
+import { DownloadSimple, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { hardwareSections } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
+import { downloadCSV, exportHardwareToCSV } from '@/lib/csv';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
 import { CoverImage } from './CoverImage';
@@ -40,6 +41,11 @@ export function HardwareCollection({
   const available = !loading && !loadError && !saving;
   const visibleSections = sections.filter(section => platform === 'all' || section.id === platform);
 
+  const exportHardware = () => {
+    downloadCSV(exportHardwareToCSV(items), `hardware-collection-${new Date().toISOString().split('T')[0]}.csv`);
+    toast.success(`Exported ${items.length} hardware ${items.length === 1 ? 'item' : 'items'}`);
+  };
+
   const deleteItem = async () => {
     if (!deleting) return;
     try {
@@ -63,6 +69,10 @@ export function HardwareCollection({
             <p className="text-xs text-muted-foreground">Game CSV imports and exports do not include hardware.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" disabled={!available || items.length === 0}
+              onClick={exportHardware} title="Export all hardware as CSV">
+              <DownloadSimple size={16} className="mr-1" /> Export Hardware
+            </Button>
             <Button
               disabled={!available || categories.length === 0}
               onClick={() => setDraft({ platform: categories.some(category => category.id === platform) ? platform : categories[0].id })}

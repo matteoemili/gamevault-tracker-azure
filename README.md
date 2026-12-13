@@ -32,7 +32,8 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed multi-instance deployment inst
 - ☁️ **Cloud Storage**: Data stored in Azure Table Storage for access anywhere
 
 Hardware is stored separately from games in the existing Azure games table.
-The game CSV import/export does not include hardware.
+Use **Export Hardware** to download all hardware as CSV; the game CSV import/export
+does not include hardware, and hardware CSV import is not currently supported.
 
 ## Technology Stack
 

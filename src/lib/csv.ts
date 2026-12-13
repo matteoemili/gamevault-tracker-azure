@@ -1,4 +1,4 @@
-import { Game, Platform } from './types';
+import { Game, Hardware, Platform } from './types';
 import { isValidCoverUrl } from './covers';
 
 const CSV_HEADERS = [
@@ -13,6 +13,17 @@ const CSV_HEADERS = [
   'Seller',
   'Notes',
   'Cover URL'
+];
+
+const HARDWARE_CSV_HEADERS = [
+  'Name',
+  'Platform',
+  'Type',
+  'Quantity',
+  'Serial',
+  'Purchase Price',
+  'Image URL',
+  'Notes',
 ];
 
 export function generateBlankCSV(): string {
@@ -40,6 +51,20 @@ export function exportGamesToCSV(games: Game[]): string {
   });
   
   return rows.join('\n');
+}
+
+export function exportHardwareToCSV(items: Hardware[]): string {
+  const rows = items.map(item => [
+    item.name,
+    item.platform,
+    item.kind,
+    String(item.quantity),
+    item.serial ?? '',
+    item.purchasePrice?.toString() ?? '',
+    item.coverUrl ?? '',
+    item.notes ?? '',
+  ].map(escapeCSVField).join(','));
+  return [HARDWARE_CSV_HEADERS.join(','), ...rows].join('\n');
 }
 
 export function parseCSV(
@@ -143,7 +168,7 @@ export function parseCSV(
 }
 
 function escapeCSVField(field: string): string {
-  if (field.includes(',') || field.includes('"') || field.includes('\n')) {
+  if (field.includes(',') || field.includes('"') || field.includes('\n') || field.includes('\r')) {
     return `"${field.replace(/"/g, '""')}"`;
   }
   return field;
