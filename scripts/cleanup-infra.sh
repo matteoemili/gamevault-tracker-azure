@@ -31,6 +31,11 @@ DEFAULT_RESOURCE_GROUP="rg-gamevault-tracker"
 
 # Parse arguments
 RESOURCE_GROUP="${1:-$DEFAULT_RESOURCE_GROUP}"
+. "$(dirname "$0")/lib/production.sh"
+if [ "$(printf '%s' "$RESOURCE_GROUP" | tr '[:upper:]' '[:lower:]')" = "$PRODUCTION_RESOURCE_GROUP" ]; then
+    echo "ERROR: Refusing to delete the pinned production resource group." >&2
+    exit 1
+fi
 
 # ----------------------------------------------------------------------------
 # Functions

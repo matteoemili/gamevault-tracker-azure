@@ -13,17 +13,17 @@
 
 **This application uses a fully automated CI/CD pipeline.** Environment variables are automatically injected during the build process:
 
-- ✅ SAS tokens are **generated automatically** from infrastructure deployment
-- ✅ Storage account names are **passed dynamically** from Bicep outputs
+- ✅ SAS tokens are **generated automatically** for the selected storage account
+- ✅ Production resources are discovered and verified before deployment
 - ✅ CORS settings are **automatically configured** for the deployed Static Web App URL
 - ✅ **No manual GitHub secrets management required**
 - ✅ Instance IDs are **generated or reused** automatically
 
 ### How It Works
 
-1. **Instance Management**: Generates unique instance ID or uses provided ID for redeployment
-2. **Resource Group Creation**: Creates isolated resource group per instance
-3. **Infrastructure Job**: Deploys Azure resources (storage account, static web app, tables)
+1. **Instance Management**: Pins production to `49d433f9`; generates or reuses IDs for non-production
+2. **Production**: Verifies the existing resource group, hostname, single storage account, and `games` and `categories` tables; it does not redeploy Bicep or create resources
+3. **Non-production**: Creates or updates isolated infrastructure
 4. **Build Job**: Generates fresh SAS token and builds the application with injected variables
 5. **CORS Configuration**: Automatically adds the Static Web App URL to storage CORS rules
 
@@ -33,7 +33,7 @@ Vite environment variables are **baked into the JavaScript bundle at BUILD time*
 
 ### Option 1: Automatic Push-Based Deployment (Default)
 
-Simply push your code to the `main` branch to deploy a new instance:
+Push to `main` to deploy to the existing production instance:
 
 ```bash
 git add .
@@ -41,19 +41,19 @@ git commit -m "Your changes"
 git push origin main
 ```
 
-**Result**: 
-- A new instance ID is automatically generated (8 random alphanumeric characters)
-- New resource group created: `rg-gamevault-{instanceId}`
-- All resources deployed with unique names
+**Result**: Production remains in `rg-gamevault-49d433f9` at
+https://orange-coast-09e840503.8.azurestaticapps.net. Deployment fails before
+upload if the expected app, exactly one storage account, or either table cannot
+be verified. No production resource group or Bicep deployment is created.
 
 ### Option 2: Manual Workflow Dispatch (New Instance)
 
 Create a new instance on demand via GitHub Actions UI:
 
 1. Go to **Actions** tab in GitHub
-2. Select **Azure Static Web Apps CI/CD** workflow
+2. Select the active **Instance deployment** workflow
 3. Click **Run workflow**
-4. Select environment (prod/dev/staging)
+4. Select `dev` or `staging`
 5. Leave **Instance ID** empty for new instance
 6. Click **Run workflow**
 
@@ -64,13 +64,15 @@ Create a new instance on demand via GitHub Actions UI:
 Redeploy to an existing instance:
 
 1. Go to **Actions** tab in GitHub
-2. Select **Azure Static Web Apps CI/CD** workflow
+2. Select the active **Instance deployment** workflow
 3. Click **Run workflow**
-4. Select environment
+4. Select `dev` or `staging`
 5. **Enter the Instance ID** from previous deployment (e.g., `abc12345`)
 6. Click **Run workflow**
 
-**Result**: Updates existing instance with new code
+**Result**: Updates the selected non-production instance with new code. For
+production, select `prod` on the `main` branch and leave the instance ID empty
+or use `49d433f9`. PR deployments use separate `pr<number>` resource groups.
 
 ## 📋 Instance Management
 
@@ -85,12 +87,12 @@ After deployment completes, check the workflow logs for:
 📋 Instance Details:
   Instance ID:     abc12345
   Resource Group:  rg-gamevault-abc12345
-  Environment:     prod
+  Environment:     dev
 
 🌐 Resources:
-  Static Web App:  swa-gamevault-prod-abc12345
+  Static Web App:  swa-gamevault-dev-abc12345
   Storage Account: stgamevaultabc12345
-  Web App URL:     https://swa-gamevault-prod-abc12345.azurestaticapps.net
+  Web App URL:     https://<generated-hostname>.azurestaticapps.net
 
 ♻️  To redeploy to this instance:
   Use Instance ID: abc12345
@@ -135,11 +137,11 @@ az group show \
 ```bash
 # Deploy development instance
 # Via GitHub UI: Run workflow with environment=dev, empty instance ID
-# Result: Creates rg-gamevault-dev1234
+# Result: Creates an isolated resource group with a generated ID
 
 # Deploy production instance  
 # Via push to main or manual workflow with environment=prod
-# Result: Creates rg-gamevault-prod5678
+# Result: Reuses rg-gamevault-49d433f9
 
 # Update development instance
 # Via GitHub UI: Run workflow with environment=dev, instance_id=dev1234
@@ -154,7 +156,11 @@ az group show \
 
 ### Deleting an Instance
 
-To completely remove an instance and all its resources:
+To completely remove a **non-production** instance and all its resources:
+
+Never delete `rg-gamevault-49d433f9`. Repository cleanup scripts reject that
+group, but direct Azure CLI or portal operations can still delete it; these
+script checks are not an Azure resource lock.
 
 ```bash
 # Via Azure Portal
@@ -194,13 +200,13 @@ Each instance uses:
 
 ### Resource Naming Convention
 
-For instance ID `abc12345`:
+For a Bicep-created non-production instance ID `abc12345`:
 
 | Resource Type | Name Format | Example |
 |--------------|-------------|---------|
 | Resource Group | `rg-gamevault-{instanceId}` | `rg-gamevault-abc12345` |
 | Storage Account | `stgamevault{instanceId}` | `stgamevaultabc12345` |
-| Static Web App | `swa-gamevault-{env}-{instanceId}` | `swa-gamevault-prod-abc12345` |
+| Static Web App | `swa-gamevault-{env}-{instanceId}` | `swa-gamevault-dev-abc12345` |
 | Games Table | `games` | `games` |
 | Categories Table | `categories` | `categories` |
 
@@ -221,20 +227,17 @@ For instance ID `abc12345`:
 
 You can specify a custom instance ID (useful for memorable names):
 
-1. In GitHub Actions UI, enter a custom instance ID (8 characters max, lowercase alphanumeric)
+1. For `dev` or `staging` in GitHub Actions, enter a custom instance ID (8 characters max, lowercase alphanumeric)
 2. Example: `demo`, `test01`, `prod`
 
-**Note**: Use the same ID to redeploy to that instance
+**Note**: Use the same ID to redeploy to that instance. `49d433f9` is reserved for production.
 
 ### Environment-Specific Parameters
 
-Edit parameter files for different configurations:
+Edit parameter files for non-production configurations. Production uses the
+existing resources and does not apply the production Bicep parameters.
 
 ```bash
-# Production: infra/main.bicepparam
-param environment = 'prod'
-param staticWebAppSku = 'Free'
-
 # Development: infra/main.dev.bicepparam
 param environment = 'dev'
 param staticWebAppSku = 'Free'
@@ -283,18 +286,11 @@ After deployment completes:
 
 **Fix**: CORS is configured automatically, but if issues persist:
 ```bash
-INSTANCE_ID="abc12345"
-STORAGE_ACCOUNT="stgamevault$INSTANCE_ID"
-WEB_APP_URL="https://swa-gamevault-prod-$INSTANCE_ID.azurestaticapps.net"
-
-az storage cors add \
-  --account-name "$STORAGE_ACCOUNT" \
-  --services t \
-  --methods GET POST PUT DELETE OPTIONS PATCH \
-  --origins "$WEB_APP_URL" \
-  --allowed-headers "*" \
-  --exposed-headers "*" \
-  --max-age 3600
+STORAGE_ACCOUNT="<production-storage-account>"
+./scripts/cors-add-origin.sh \
+  --storage-account-name "$STORAGE_ACCOUNT" \
+  --resource-group rg-gamevault-49d433f9 \
+  --origin https://orange-coast-09e840503.8.azurestaticapps.net
 ```
 
 ### Issue: Data not persisting
@@ -329,10 +325,9 @@ az consumption usage list \
 INSTANCE_ID="abc12345"
 RESOURCE_GROUP="rg-gamevault-$INSTANCE_ID"
 
-az staticwebapp show \
-  --name "swa-gamevault-prod-$INSTANCE_ID" \
+az staticwebapp list \
   --resource-group "$RESOURCE_GROUP" \
-  --query "{Name:name, Status:sku.name, URL:defaultHostname}" \
+  --query "[].{Name:name, Status:sku.name, URL:defaultHostname}" \
   --output table
 ```
 

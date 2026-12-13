@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       instance_id:
-        description: 'Instance ID for deployment (leave empty to generate new, or provide existing ID to redeploy)'
+        description: 'Non-production instance ID (leave empty to generate new); production is pinned'
         required: false
         type: string
         default: ''
@@ -31,6 +31,10 @@ on:
           - dev
           - staging
         default: 'prod'
+
+concurrency:
+  group: deployment-${{ github.workflow }}-${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod')) && 'production' || github.event.pull_request.number || inputs.instance_id || github.run_id }}
+  cancel-in-progress: false
 
 env:
   AZURE_LOCATION: westeurope
@@ -57,7 +61,7 @@ jobs:
     concurrency:
       # Shared with ci-cd.yml so the two pipelines can never mutate the same
       # instance resources at the same time.
-      group: instance-infrastructure-${{ github.event.inputs.instance_id || github.event.pull_request.number || github.ref_name }}
+      group: instance-infrastructure-${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod')) && '49d433f9' || github.event.inputs.instance_id || github.event.pull_request.number || github.ref_name }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4

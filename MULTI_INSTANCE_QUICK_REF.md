@@ -3,11 +3,8 @@
 ## 🚀 Deploy New Instance
 
 ```bash
-# Automatic (push to main)
-git push origin main
-
-# Manual (GitHub Actions UI)
-Actions → Run workflow → Leave instance_id empty → Run
+# Manual non-production instance (GitHub Actions UI)
+Actions → Run workflow → Select dev or staging → Leave instance_id empty → Run
 ```
 
 ## ♻️ Redeploy to Existing Instance
@@ -39,7 +36,9 @@ az group list \
   --output table
 ```
 
-## 🧹 Delete Instance
+## 🧹 Delete Non-Production Instance
+
+Never delete `rg-gamevault-49d433f9`, the pinned production resource group.
 
 ```bash
 # Azure CLI
@@ -57,8 +56,8 @@ For instance ID `abc12345`:
 |----------|------|
 | Resource Group | `rg-gamevault-abc12345` |
 | Storage Account | `stgamevaultabc12345` |
-| Static Web App | `swa-gamevault-prod-abc12345` |
-| Web URL | `https://swa-gamevault-prod-abc12345.azurestaticapps.net` |
+| Static Web App | `swa-gamevault-dev-abc12345` |
+| Web URL | `https://<generated-hostname>.azurestaticapps.net` |
 
 ## 🎯 Common Use Cases
 
@@ -72,9 +71,13 @@ Instance ID: (empty)
 ### Update Production
 ```bash
 Actions → Run workflow
+Branch: main
 Environment: prod
-Instance ID: prod1234 (your production instance)
+Instance ID: (empty or 49d433f9)
 ```
+
+Production is `rg-gamevault-49d433f9` at https://orange-coast-09e840503.8.azurestaticapps.net.
+Pushes to `main` deploy there as well.
 
 ### Create Feature Test
 ```bash
@@ -95,10 +98,9 @@ Instance ID: (empty - generates new)
 ```bash
 # Get instance details
 INSTANCE_ID="abc12345"
-az staticwebapp show \
-  --name "swa-gamevault-prod-$INSTANCE_ID" \
+az staticwebapp list \
   --resource-group "rg-gamevault-$INSTANCE_ID" \
-  --query "{Name:name, Status:sku.name, URL:defaultHostname}"
+  --query "[].{Name:name, Status:sku.name, URL:defaultHostname}"
 
 # Check storage
 az storage account show \

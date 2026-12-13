@@ -141,30 +141,29 @@ src/
 
 ## Deployment
 
-### Quick Deploy (New Instance)
+### Deploy Production
 
-Push to main branch to automatically create a new instance:
+Push to main to deploy to the existing production instance in
+`rg-gamevault-49d433f9` at https://orange-coast-09e840503.8.azurestaticapps.net:
 
 ```bash
 git add .
-git commit -m "Deploy new instance"
+git commit -m "Deploy changes"
 git push origin main
 ```
 
 The workflow will automatically:
-1. Generate a unique instance ID
-2. Create a dedicated resource group
-3. Deploy all Azure resources
-4. Build and deploy your application
+1. Verify the pinned production app, storage account and tables
+2. Build and deploy the application without recreating production infrastructure
 
 ### Redeploy to Existing Instance
 
 Via GitHub Actions UI:
 1. Go to **Actions** tab
-2. Select **Azure Static Web Apps CI/CD**
+2. Select the active **Instance deployment** workflow
 3. Click **Run workflow**
 4. Enter your instance ID (e.g., `abc12345`)
-5. Select environment (prod/dev/staging)
+5. Select `dev` or `staging` (production is pinned to instance `49d433f9`)
 6. Click **Run workflow**
 
 ### Multi-Instance Management
@@ -174,7 +173,7 @@ Via GitHub Actions UI:
 az group list --query "[?starts_with(name, 'rg-gamevault-')]" --output table
 ```
 
-**Delete an instance**:
+**Delete a non-production instance** (never delete `rg-gamevault-49d433f9`):
 ```bash
 az group delete --name "rg-gamevault-{instanceId}" --yes
 ```
