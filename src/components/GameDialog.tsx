@@ -77,6 +77,7 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
       platform: formData.platform as Platform,
       // Store undefined (not empty string) so Azure Table entities stay clean.
       serial: formData.serial?.trim() || undefined,
+      coverUrl: formData.coverUrl?.trim() || undefined,
       acquired: formData.acquired || false,
       // Use ?? undefined to normalise any null that may have arrived from
       // Azure Table Storage JSON round-trips (JSON preserves null; TypeScript
@@ -156,6 +157,22 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
               onChange={(e) => setFormData(prev => ({ ...prev, serial: e.target.value }))}
               placeholder="e.g. SCES-00001"
             />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="coverUrl">Custom Cover URL</Label>
+            <Input
+              id="coverUrl"
+              type="url"
+              pattern="[hH][tT][tT][pP][sS]?://.+"
+              title="Enter an http or https URL"
+              value={formData.coverUrl || ''}
+              onChange={(e) => setFormData(prev => ({ ...prev, coverUrl: e.target.value }))}
+              placeholder="https://example.com/cover.jpg"
+            />
+            <p className="text-xs text-muted-foreground">
+              Optional. Uses this image first; automatic covers remain available as a fallback.
+            </p>
           </div>
 
           <div className="flex items-center gap-2">

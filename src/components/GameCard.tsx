@@ -81,6 +81,7 @@ function MinimalCard({ game, onEdit, onDelete, platformName, category, statusCla
         <CoverImage
           platform={game.platform}
           serial={game.serial}
+          coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
           className="w-12 h-16 rounded flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
           onClick={onCoverClick}
@@ -141,6 +142,7 @@ function NeonCard({ game, onEdit, onDelete, platformName, statusClass, onCoverCl
         <CoverImage
           platform={game.platform}
           serial={game.serial}
+          coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
           className="w-10 h-14 rounded flex-shrink-0 opacity-80 cursor-pointer hover:opacity-60 transition-opacity"
           onClick={onCoverClick}
@@ -199,6 +201,7 @@ function RetroCard({ game, onEdit, onDelete, platformName, category, statusClass
         <CoverImage
           platform={game.platform}
           serial={game.serial}
+          coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
           className="w-12 h-16 rounded-sm flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
           style={{ border: '2px solid #c5a572' } as React.CSSProperties}
@@ -274,6 +277,7 @@ function CompactCard({ game, onEdit, onDelete, platformName, category, statusCla
         <CoverImage
           platform={game.platform}
           serial={game.serial}
+          coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
           className="w-8 h-10 rounded flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
           onClick={onCoverClick}

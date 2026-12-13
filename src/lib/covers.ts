@@ -8,12 +8,10 @@
  *   PSP → https://github.com/Andiweli/HexFlow-Covers  (Covers/PSP/<SERIALNODASH>.png, no dash, lowercase .png)
  *
  * Images are fetched directly by the browser — nothing is saved locally.
- * For any other platform, buildCoverUrl returns null and the <CoverImage>
- * component shows a neutral placeholder instead.
+ * For any other platform, buildCoverUrl returns null.
  *
  * NOTE: If a serial resolves to a 404 (the cover simply isn't in the
- * repository yet) the <CoverImage> component handles that gracefully via its
- * onError → placeholder fallback — no extra logic needed here.
+ * repository yet) the <CoverImage> component handles that via its fallback.
  */
 
 /** Canonical serial form: uppercase, hyphen-separated, e.g. "SCES-00001". */
@@ -69,4 +67,20 @@ export function buildCoverUrl(platform: string, serial: string): string | null {
   if (!normalisedSerial) return null;
 
   return template(normalisedSerial);
+}
+
+export function isValidCoverUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return /^https?:\/\//i.test(value.trim()) && (url.protocol === 'https:' || url.protocol === 'http:');
+  } catch {
+    return false;
+  }
+}
+
+export function coverCandidates(platform: string, serial?: string, customUrl?: string): string[] {
+  const custom = customUrl?.trim();
+  const automatic = serial ? buildCoverUrl(platform, serial) : null;
+  return [...new Set([custom && isValidCoverUrl(custom) ? custom : null, automatic]
+    .filter((url): url is string => !!url))];
 }

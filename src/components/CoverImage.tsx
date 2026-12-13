@@ -1,11 +1,12 @@
 import { useState, CSSProperties } from 'react';
-import { buildCoverUrl } from '@/lib/covers';
+import { coverCandidates } from '@/lib/covers';
 import placeholderSrc from '@/assets/cover-placeholder.svg';
 
 interface CoverImageProps {
   platform: string;
   /** Optional serial number used to resolve the cover URL. */
   serial?: string;
+  coverUrl?: string;
   /** Accessible alt text for the image. */
   alt: string;
   className?: string;
@@ -16,28 +17,37 @@ interface CoverImageProps {
 }
 
 /**
- * Displays a game cover image resolved from the given platform serial, or a
- * neutral placeholder when:
- *  - no serial is provided,
- *  - the platform has no supported cover repository,
- *  - the HTTP request returns a 404 or any other error.
+ * Displays a custom cover, falling back to the serial-based cover and then
+ * a neutral placeholder.
  *
  * The browser handles caching via normal HTTP semantics — no extra fetch logic
  * is required here.  The <img> element is used (not a <fetch> call) so that
  * requests to third-party image repos don't trigger CORS preflight issues.
  */
-export function CoverImage({ platform, serial, alt, className, style, onClick }: CoverImageProps) {
-  // Start in the error state when no serial or no matching URL template exists.
-  const candidateUrl = serial ? buildCoverUrl(platform, serial) : null;
-  const [imgSrc, setImgSrc] = useState<string>(candidateUrl ?? placeholderSrc);
-  const [hasError, setHasError] = useState<boolean>(!candidateUrl);
+export function CoverImage({ platform, serial, coverUrl, alt, className, style, onClick }: CoverImageProps) {
+  const candidates = coverCandidates(platform, serial, coverUrl);
+  return (
+    <CoverImageWithFallback
+      key={JSON.stringify(candidates)}
+      candidates={candidates}
+      serial={serial}
+      alt={alt}
+      className={className}
+      style={style}
+      onClick={onClick}
+    />
+  );
+}
+
+function CoverImageWithFallback({
+  candidates, serial, alt, className, style, onClick,
+}: Omit<CoverImageProps, 'platform' | 'coverUrl'> & { candidates: string[] }) {
+  const [index, setIndex] = useState(0);
+  const imgSrc = candidates[index] ?? placeholderSrc;
 
   const handleError = () => {
-    // Swap to the placeholder once — prevents an infinite error loop if the
-    // placeholder itself were somehow broken.
-    if (!hasError) {
-      setHasError(true);
-      setImgSrc(placeholderSrc);
+    if (index < candidates.length) {
+      setIndex(index + 1);
     }
   };
 
@@ -49,8 +59,7 @@ export function CoverImage({ platform, serial, alt, className, style, onClick }:
       onError={handleError}
       className={className}
       onClick={onClick}
-      // Show the serial as a tooltip so users can verify what was used.
-      title={serial ? `Serial: ${serial}` : 'No serial — showing placeholder'}
+      title={serial ? `Serial: ${serial}` : undefined}
       // Merge caller-provided styles with the base rules so e.g. RetroCard's
       // border treatment is applied alongside the required objectFit/display.
       style={{ objectFit: 'cover', display: 'block', ...style }}

@@ -1,4 +1,5 @@
 import { Game, Platform } from './types';
+import { isValidCoverUrl } from './covers';
 
 const CSV_HEADERS = [
   'Name',
@@ -10,7 +11,8 @@ const CSV_HEADERS = [
   'Purchase Price',
   'Acquisition Date',
   'Seller',
-  'Notes'
+  'Notes',
+  'Cover URL'
 ];
 
 export function generateBlankCSV(): string {
@@ -31,7 +33,8 @@ export function exportGamesToCSV(games: Game[]): string {
       game.purchasePrice?.toString() || '',
       game.acquisitionDate || '',
       escapeCSVField(game.seller || ''),
-      escapeCSVField(game.notes || '')
+      escapeCSVField(game.notes || ''),
+      escapeCSVField(game.coverUrl || '')
     ];
     rows.push(row.join(','));
   });
@@ -93,9 +96,15 @@ export function parseCSV(
     const acquisitionDate = col(values, 'acquisition date');
     const seller       = col(values, 'seller');
     const notes        = col(values, 'notes');
+    const coverUrl     = col(values, 'cover url').trim();
     
     if (!name || !name.trim()) {
       errors.push(`Line ${lineNum}: Game name is required`);
+      continue;
+    }
+
+    if (coverUrl && !isValidCoverUrl(coverUrl)) {
+      errors.push(`Line ${lineNum}: Cover URL must be a valid http or https URL`);
       continue;
     }
     
@@ -117,6 +126,7 @@ export function parseCSV(
       name: name.trim(),
        platform: canonicalPlatform,
       serial: serial?.trim() || undefined,
+      coverUrl: coverUrl || undefined,
       acquired: isAcquired,
       targetPrice: targetPrice ? parseFloat(targetPrice) : undefined,
       priority: isPriority || undefined,
