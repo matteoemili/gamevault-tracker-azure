@@ -207,9 +207,6 @@ function App() {
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
-                <Button onClick={handleAddNew} size="sm" className="font-mono text-xs">
-                  <Plus size={12} className="mr-1" /> INSERT GAME
-                </Button>
               </div>
             </div>
             {collection === 'games' && stats.total > 0 && (
@@ -262,7 +259,6 @@ function App() {
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
-                <Button onClick={handleAddNew}><Plus size={16} className="mr-1.5" /> Add Game</Button>
               </div>
             </div>
             {collection === 'games' && stats.total > 0 && (
@@ -333,9 +329,6 @@ function App() {
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
-                <Button onClick={handleAddNew} size="sm">
-                  <Plus size={14} className="mr-1" /> Add Game
-                </Button>
               </div>
             </div>
             {collection === 'games' && <>
@@ -394,9 +387,6 @@ function App() {
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
-                <Button onClick={handleAddNew} size="sm" className="h-7 text-xs px-3">
-                  <Plus size={12} className="mr-1" /> New Game
-                </Button>
               </div>
             </div>
           </div>
@@ -434,6 +424,9 @@ function App() {
         paddingTop: '24px',
         paddingBottom: '48px',
       }}>
+        <div className="mb-4 flex justify-end">
+          <Button onClick={handleAddNew}><Plus size={16} className="mr-1.5" /> Add Game</Button>
+        </div>
         {emptyCategory ? (
           <EmptyCategoryState
             platformId={emptyCategory.id}
