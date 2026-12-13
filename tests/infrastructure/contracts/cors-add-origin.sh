@@ -51,7 +51,7 @@ case "$command_name" in
             printf '%s\n' "${MOCK_CORS_RESPONSE:-[]}"
             exit 0
             ;;
-          add)
+          add|clear)
             printf '%s\n' "$*" >>"$MOCK_AZ_CALLS"
             exit 0
             ;;
@@ -145,6 +145,30 @@ run_duplicate_case "duplicate requested origin" \
 run_case "modern wildcard origin" \
   '[{"allowedOrigins":["*"]}]' \
   "https://app.example.com" 0
+
+# Stale generated hostnames are pruned, keeping other and explicitly kept
+# origins, so the rule count stays below Azure's limit.
+STALE_RULES='[{"allowedOrigins":["http://localhost:5173","https://keep.azurestaticapps.net","https://old1.azurestaticapps.net","https://old2.azurestaticapps.net"],"allowedMethods":["GET","MERGE"],"allowedHeaders":["*"],"exposedHeaders":["*"],"maxAgeInSeconds":3600},{"allowedOrigins":["https://old3.azurestaticapps.net"],"allowedMethods":["GET"],"allowedHeaders":["*"],"exposedHeaders":["*"],"maxAgeInSeconds":3600}]'
+: >"$AZ_CALLS"
+if MOCK_CORS_RESPONSE="$STALE_RULES" MOCK_AZ_CALLS="$AZ_CALLS" PATH="$MOCK_BIN:$PATH" \
+  "$CLI" --storage-account-name mockstorage --resource-group mock-rg \
+  --subscription-id mock-sub --origin "https://new.azurestaticapps.net" \
+  --prune-suffix ".azurestaticapps.net" --keep-origin "https://keep.azurestaticapps.net" \
+  >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"; then
+  if [ "$(grep -c '^cors clear' "$AZ_CALLS")" -ne 1 ]; then
+    fail "prune: expected one clear call"
+  elif [ "$(grep -c '^cors add' "$AZ_CALLS")" -ne 2 ]; then
+    fail "prune: expected restored rule plus new origin rule: $(cat "$AZ_CALLS")"
+  elif grep -q 'old[123]' "$AZ_CALLS"; then
+    fail "prune: stale origin was restored"
+  elif ! grep -q 'localhost:5173 https://keep.azurestaticapps.net' "$AZ_CALLS"; then
+    fail "prune: kept origins were not restored"
+  else
+    pass "prune: stale origins dropped, kept origins restored, new origin added"
+  fi
+else
+  fail "prune: helper exited non-zero: $(cat "$TMP_DIR/stderr")"
+fi
 
 if [ "$FAILURES" -gt 0 ]; then
   log "$FAILURES contract test(s) failed"

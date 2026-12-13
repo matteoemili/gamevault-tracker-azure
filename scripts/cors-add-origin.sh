@@ -23,7 +23,14 @@
 #     [--resource-group <rg>] \
 #     [--subscription-id <sub-id>] \
 #     [--services t] \
+#     [--prune-suffix <host-suffix>] \
+#     [--keep-origin https://<origin> ...] \
 #     [--dry-run]
+#
+# --prune-suffix removes existing origins ending with the suffix (for example
+# .azurestaticapps.net) unless they are requested via --origin or listed via
+# --keep-origin. Rules left with no origins are dropped. Use it for generated
+# hostnames so stale ones do not accumulate towards Azure's 5-rule limit.
 #
 # Idempotent: an origin already present in the table service's CORS rules
 # is skipped rather than re-added.
@@ -44,6 +51,8 @@ SUBSCRIPTION_ID=""
 SERVICES="t"
 DRY_RUN="false"
 ORIGINS=""
+PRUNE_SUFFIX=""
+KEEP_ORIGINS=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -52,9 +61,11 @@ while [ "$#" -gt 0 ]; do
     --subscription-id) SUBSCRIPTION_ID="${2:-}"; shift 2 ;;
     --services) SERVICES="${2:-t}"; shift 2 ;;
     --origin) ORIGINS="${ORIGINS} ${2:-}"; shift 2 ;;
+    --prune-suffix) PRUNE_SUFFIX="${2:-}"; shift 2 ;;
+    --keep-origin) KEEP_ORIGINS="${KEEP_ORIGINS} ${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN="true"; shift 1 ;;
     -h|--help)
-      echo "Usage: $0 --storage-account-name <name> --origin <https://...> [--origin <https://...> ...] [--resource-group <rg>] [--subscription-id <sub-id>] [--services t] [--dry-run]"
+      echo "Usage: $0 --storage-account-name <name> --origin <https://...> [--origin <https://...> ...] [--resource-group <rg>] [--subscription-id <sub-id>] [--services t] [--prune-suffix <suffix>] [--keep-origin <https://...> ...] [--dry-run]"
       exit 0
       ;;
     *) die "Unknown option: $1" ;;
@@ -93,6 +104,66 @@ EXISTING_RULES_JSON=$(az storage cors list \
   --account-key "$ACCOUNT_KEY" \
   -o json 2>/dev/null)
 [ -n "$EXISTING_RULES_JSON" ] || EXISTING_RULES_JSON="[]"
+
+prune_stale_origins() {
+  kept_rules_json=$(echo "$EXISTING_RULES_JSON" | jq -c \
+    --arg suffix "$PRUNE_SUFFIX" --arg keep "$ORIGINS $KEEP_ORIGINS" '
+    ($keep | split(" ") | map(select(length > 0))) as $k
+    | map({
+        allowedOrigins: (.allowedOrigins // .AllowedOrigins // []),
+        allowedMethods: (.allowedMethods // .AllowedMethods // []),
+        allowedHeaders: (.allowedHeaders // .AllowedHeaders // []),
+        exposedHeaders: (.exposedHeaders // .ExposedHeaders // []),
+        maxAgeInSeconds: (.maxAgeInSeconds // .MaxAgeInSeconds // 3600)
+      })
+    | map(.allowedOrigins |= map(select(. as $o | ($k | index($o)) != null or ($o | endswith($suffix) | not))))
+    | map(select(.allowedOrigins | length > 0))') || die "unable to evaluate CORS rules for pruning"
+
+  current_origins=$(echo "$EXISTING_RULES_JSON" | jq -c '[.[] | (.allowedOrigins // .AllowedOrigins // [])[]] | sort')
+  kept_origins=$(echo "$kept_rules_json" | jq -c '[.[].allowedOrigins[]] | sort')
+  [ "$current_origins" != "$kept_origins" ] || return 0
+
+  stale=$(jq -nr --argjson a "$current_origins" --argjson b "$kept_origins" '$a - $b | join(" ")')
+  if [ "$DRY_RUN" = "true" ]; then
+    log_info "[dry-run] would prune stale origin(s): $stale"
+    return 0
+  fi
+  log_info "pruning stale origin(s) matching '*$PRUNE_SUFFIX': $stale"
+
+  az storage cors clear \
+    --services "$SERVICES" \
+    --account-name "$STORAGE_ACCOUNT_NAME" \
+    --account-key "$ACCOUNT_KEY" \
+    -o none || die "failed to clear CORS rules while pruning"
+
+  rule_count=$(echo "$kept_rules_json" | jq 'length')
+  i=0
+  while [ "$i" -lt "$rule_count" ]; do
+    rule=$(echo "$kept_rules_json" | jq -c ".[$i]")
+    methods=$(echo "$rule" | jq -r '.allowedMethods | join(" ")')
+    origins=$(echo "$rule" | jq -r '.allowedOrigins | join(" ")')
+    headers=$(echo "$rule" | jq -r '.allowedHeaders | join(" ")')
+    exposed=$(echo "$rule" | jq -r '.exposedHeaders | join(" ")')
+    max_age=$(echo "$rule" | jq -r '.maxAgeInSeconds')
+    # shellcheck disable=SC2086
+    az storage cors add \
+      --services "$SERVICES" \
+      --methods $methods \
+      --origins $origins \
+      ${headers:+--allowed-headers $headers} \
+      ${exposed:+--exposed-headers $exposed} \
+      --max-age "$max_age" \
+      --account-name "$STORAGE_ACCOUNT_NAME" \
+      --account-key "$ACCOUNT_KEY" \
+      -o none || die "failed to restore CORS rule while pruning"
+    i=$((i + 1))
+  done
+  EXISTING_RULES_JSON="$kept_rules_json"
+}
+
+if [ -n "$PRUNE_SUFFIX" ]; then
+  prune_stale_origins
+fi
 
 origin_already_present() {
   target_origin="$1"
