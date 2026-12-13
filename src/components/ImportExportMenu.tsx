@@ -21,8 +21,8 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { DotsThree, DownloadSimple, UploadSimple, Tag, MagnifyingGlass, Star, Warning, ArrowsClockwise } from '@phosphor-icons/react';
-import { generateBlankCSV, exportGamesToCSV, parseCSV, downloadCSV } from '@/lib/csv';
-import { Game } from '@/lib/types';
+import { generateBlankCSV, generateBlankHardwareCSV, exportGamesToCSV, exportHardwareToCSV, parseCSV, parseHardwareCSV, downloadCSV } from '@/lib/csv';
+import { Game, Hardware } from '@/lib/types';
 import { DEFAULT_CATEGORIES } from '@/lib/categories';
 import { toast } from 'sonner';
 import { CategoryDialog, PlatformCategory } from './CategoryDialog';
@@ -36,10 +36,19 @@ interface ImportExportMenuProps {
   onRefresh: (games: Game[]) => void;
   categories: PlatformCategory[];
   onCategoriesChange: (categories: PlatformCategory[]) => void;
+  hardwareItems: Hardware[];
+  hardwareAvailable: boolean;
+  hardwareSaving: boolean;
+  onImportHardware: (items: Hardware[]) => Promise<{ saved: number; error?: string }>;
 }
 
-export function ImportExportMenu({ games, onImport, onRefresh, categories, onCategoriesChange }: ImportExportMenuProps) {
+export function ImportExportMenu({ games, onImport, onRefresh, categories, onCategoriesChange,
+  hardwareItems, hardwareAvailable, hardwareSaving, onImportHardware }: ImportExportMenuProps) {
+  const [showTemplateTypeDialog, setShowTemplateTypeDialog] = useState(false);
+  const [showImportTypeDialog, setShowImportTypeDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
+  const [hardwareReview, setHardwareReview] = useState<{ items: Hardware[]; errors: string[] } | null>(null);
+  const [hardwareImportError, setHardwareImportError] = useState('');
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set());
@@ -50,11 +59,14 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
   const [importStatusFilter, setImportStatusFilter] = useState<'all' | 'owned' | 'wanted'>('all');
   const [importDuplicateFilter, setImportDuplicateFilter] = useState<'all' | 'duplicates' | 'new'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hardwareFileInputRef = useRef<HTMLInputElement>(null);
   const refreshFileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleDownloadTemplate = () => {
-    const csv = generateBlankCSV();
-    downloadCSV(csv, 'game-collection-template.csv');
+  const handleDownloadTemplate = (type: 'games' | 'hardware') => {
+    const csv = type === 'games' ? generateBlankCSV() : generateBlankHardwareCSV();
+    const filename = type === 'games' ? 'game-collection-template.csv' : 'hardware-collection-template.csv';
+    downloadCSV(csv, filename);
+    setShowTemplateTypeDialog(false);
     toast.success('Template downloaded');
   };
 
@@ -104,7 +116,48 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
   };
 
   const handleImportClick = () => {
-    fileInputRef.current?.click();
+    setShowImportTypeDialog(true);
+  };
+
+  const selectImportType = (type: 'games' | 'hardware') => {
+    setShowImportTypeDialog(false);
+    if (type === 'games') fileInputRef.current?.click();
+    else hardwareFileInputRef.current?.click();
+  };
+
+  const handleHardwareFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      setHardwareImportError('');
+      setHardwareReview(parseHardwareCSV(await file.text()));
+    } catch (error) {
+      toast.error('Could not read hardware CSV', {
+        description: error instanceof Error ? error.message : 'Please try again.',
+      });
+    }
+  };
+
+  const importHardware = async () => {
+    if (!hardwareAvailable || !hardwareReview || hardwareReview.errors.length || !hardwareReview.items.length) return;
+    const result = await onImportHardware(hardwareReview.items);
+    if (result.error) {
+      setHardwareReview({ items: hardwareReview.items.slice(result.saved), errors: [] });
+      setHardwareImportError(`Imported ${result.saved} of ${hardwareReview.items.length} items. ${result.error}`);
+      toast.error('Hardware import incomplete', {
+        description: `Imported ${result.saved} of ${hardwareReview.items.length} items. ${result.error}`,
+      });
+    } else {
+      setHardwareReview(null);
+      setHardwareImportError('');
+      toast.success(`Imported ${result.saved} hardware ${result.saved === 1 ? 'item' : 'items'}`);
+    }
+  };
+
+  const exportHardware = () => {
+    downloadCSV(exportHardwareToCSV(hardwareItems), `hardware-collection-${new Date().toISOString().split('T')[0]}.csv`);
+    toast.success(`Exported ${hardwareItems.length} hardware ${hardwareItems.length === 1 ? 'item' : 'items'}`);
   };
 
   const handleRefreshClick = () => {
@@ -286,12 +339,12 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon">
+          <Button variant="outline" size="icon" aria-label="Collection menu">
             <DotsThree weight="bold" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={handleDownloadTemplate}>
+          <DropdownMenuItem onClick={() => setShowTemplateTypeDialog(true)}>
             <DownloadSimple className="mr-2" />
             Download Template
           </DropdownMenuItem>
@@ -306,6 +359,10 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
           <DropdownMenuItem onClick={handleExportClick} disabled={games.length === 0}>
             <DownloadSimple className="mr-2" />
             Export Games
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={exportHardware} disabled={!hardwareAvailable || hardwareItems.length === 0}>
+            <DownloadSimple className="mr-2" />
+            Export Hardware
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setShowCategoryDialog(true)}>
@@ -322,6 +379,13 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
         onChange={handleFileChange}
         className="hidden"
       />
+      <input
+        ref={hardwareFileInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        onChange={event => void handleHardwareFileChange(event)}
+        className="hidden"
+      />
       {/* Separate hidden input for the refresh flow so the two can't interfere */}
       <input
         ref={refreshFileInputRef}
@@ -330,6 +394,62 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
         onChange={handleRefreshFileChange}
         className="hidden"
       />
+
+      <Dialog open={showTemplateTypeDialog} onOpenChange={setShowTemplateTypeDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Download Template</DialogTitle>
+            <DialogDescription>Choose the type of collection for your CSV template.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => handleDownloadTemplate('games')}>Games</Button>
+            <Button onClick={() => handleDownloadTemplate('hardware')}>Hardware</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showImportTypeDialog} onOpenChange={setShowImportTypeDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import CSV</DialogTitle>
+            <DialogDescription>Choose the type of collection in your CSV file.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => selectImportType('games')}>Games</Button>
+            <Button onClick={() => selectImportType('hardware')} disabled={!hardwareAvailable}>Hardware</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!hardwareReview} onOpenChange={open => { if (!open && !hardwareSaving) setHardwareReview(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Import Hardware</DialogTitle>
+            <DialogDescription>
+              Imports add new records and can create duplicates. Unknown platforms remain visible as removed categories.
+            </DialogDescription>
+          </DialogHeader>
+          {hardwareReview && (
+            <div className="space-y-2">
+              <p>{hardwareReview.items.length} {hardwareReview.items.length === 1 ? 'item' : 'items'} ready to import.</p>
+              {hardwareReview.errors.length > 0 && (
+                <div role="alert" className="max-h-48 overflow-y-auto text-sm text-destructive">
+                  <p>Correct these errors before importing:</p>
+                  <ul className="list-disc pl-5">
+                    {hardwareReview.errors.map((error, index) => <li key={index}>{error}</li>)}
+                  </ul>
+                </div>
+              )}
+              {hardwareImportError && <p role="alert" className="text-sm text-destructive">{hardwareImportError} Retry to import the remaining items.</p>}
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={hardwareSaving} onClick={() => setHardwareReview(null)}>Cancel</Button>
+            <Button type="button" disabled={!hardwareAvailable || !hardwareReview?.items.length || !!hardwareReview.errors.length}
+              onClick={() => void importHardware()}>{hardwareSaving ? 'Importing...' : 'Import Hardware'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
@@ -458,7 +578,7 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
             </div>
           </div>
 
-          <ScrollArea className="h-[400px] -mx-6 px-6">
+          <ScrollArea className="h-[400px] min-h-0 flex-shrink -mx-6 px-6">
             <div className="space-y-2 pr-4">
               {filteredImportGames.map((game) => {
                 const category = categories.find(c => c.id === game.platform);

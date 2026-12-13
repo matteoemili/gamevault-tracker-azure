@@ -1,6 +1,7 @@
 import xboxOneLogo from '@/assets/xbox-one-logo.svg';
 
 export type Platform = string;
+export type StatusFilter = 'all' | 'owned' | 'wanted' | 'priority';
 
 export interface Game {
   id: string;
@@ -16,6 +17,21 @@ export interface Game {
   purchasePrice?: number;
   acquisitionDate?: string;
   seller?: string;
+  notes?: string;
+}
+
+export interface Hardware {
+  id: string;
+  name: string;
+  platform: Platform;
+  kind: 'console' | 'accessory';
+  quantity: number;
+  /** Records created before ownership tracking are considered owned. */
+  acquired?: boolean;
+  priority?: boolean;
+  serial?: string;
+  purchasePrice?: number;
+  coverUrl?: string;
   notes?: string;
 }
 

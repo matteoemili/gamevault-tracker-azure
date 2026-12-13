@@ -12,6 +12,12 @@ export interface ThemeConfig {
   defaultDark: boolean;
 }
 
+export function collectionGridClass(theme: ThemeName) {
+  return theme === 'dashboard-pro'
+    ? 'grid grid-cols-1 lg:grid-cols-2 gap-2'
+    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4';
+}
+
 export const THEMES: ThemeConfig[] = [
   {
     name: 'clean-minimal',
