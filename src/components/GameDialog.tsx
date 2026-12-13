@@ -164,7 +164,7 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
             <Input
               id="coverUrl"
               type="url"
-              pattern="https?://.+"
+              pattern="[hH][tT][tT][pP][sS]?://.+"
               title="Enter an http or https URL"
               value={formData.coverUrl || ''}
               onChange={(e) => setFormData(prev => ({ ...prev, coverUrl: e.target.value }))}

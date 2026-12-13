@@ -72,7 +72,7 @@ export function buildCoverUrl(platform: string, serial: string): string | null {
 export function isValidCoverUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:';
+    return /^https?:\/\//i.test(value.trim()) && (url.protocol === 'https:' || url.protocol === 'http:');
   } catch {
     return false;
   }
