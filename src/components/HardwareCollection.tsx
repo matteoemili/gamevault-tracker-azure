@@ -13,12 +13,13 @@ import { hardwareSections } from '@/lib/hardware';
 import { isValidCoverUrl } from '@/lib/covers';
 import type { Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
-import { ThemeSelector } from './ThemeSelector';
+import { CollectionThemeControls, type Collection } from './CollectionThemeControls';
 import { DarkModeToggle } from './DarkModeToggle';
 import { CoverImage } from './CoverImage';
 
 interface HardwareCollectionProps {
   categories: PlatformCategory[];
+  onCollectionChange: (collection: Collection) => void;
   platform: string;
   onPlatformChange: (platform: string) => void;
   items: Hardware[];
@@ -31,7 +32,7 @@ interface HardwareCollectionProps {
 }
 
 export function HardwareCollection({
-  categories, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete,
+  categories, onCollectionChange, platform, onPlatformChange, items, loading, loadError, saving, onRetry, onSave, onDelete,
 }: HardwareCollectionProps) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
@@ -65,8 +66,8 @@ export function HardwareCollection({
               <p className="text-sm text-muted-foreground">Owned consoles and accessories by platform</p>
               <p className="text-xs text-muted-foreground">Game CSV imports and exports do not include hardware.</p>
             </div>
-            <div className="flex items-center gap-2">
-              <ThemeSelector />
+            <div className="flex flex-wrap items-center gap-2">
+              <CollectionThemeControls collection="hardware" onCollectionChange={onCollectionChange} />
               <DarkModeToggle />
               <Button
                 disabled={!available || categories.length === 0}

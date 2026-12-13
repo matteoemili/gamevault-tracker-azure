@@ -17,7 +17,7 @@ import { DEFAULT_CATEGORIES } from '@/lib/categories';
 import { Plus, MagnifyingGlass, FunnelSimple } from '@phosphor-icons/react';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
-import { ThemeSelector } from '@/components/ThemeSelector';
+import { CollectionThemeControls, type Collection } from '@/components/CollectionThemeControls';
 import { DarkModeToggle } from '@/components/DarkModeToggle';
 import { useTheme } from '@/contexts/theme-context';
 
@@ -29,7 +29,7 @@ function App() {
   const [games, setGames, gamesLoading] = useAzureTableList<Game>(azureConfig.tables.games, []);
   const [categories, setCategories, categoriesLoading, categoriesError] = useAzureTableList<PlatformCategory>(azureConfig.tables.categories, DEFAULT_CATEGORIES);
   const hardware = useHardware(azureConfig);
-  const [collection, setCollection] = useState<'games' | 'hardware'>('games');
+  const [collection, setCollection] = useState<Collection>('games');
   const [searchQuery, setSearchQuery] = useState('');
   const [platformFilter, setPlatformFilter] = useState<Platform | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -185,20 +185,11 @@ function App() {
     : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4';  return (
     <div className="min-h-screen bg-background">
       <Toaster />
-      <nav aria-label="Collection" className="border-b border-border">
-        <div className="container mx-auto flex max-w-7xl gap-2 px-4 py-2">
-          <Button size="sm" variant={collection === 'games' ? 'default' : 'ghost'}
-            aria-pressed={collection === 'games'} onClick={() => setCollection('games')}>Games</Button>
-          <Button size="sm" variant={collection === 'hardware' ? 'default' : 'ghost'}
-            aria-pressed={collection === 'hardware'} onClick={() => setCollection('hardware')}>Hardware</Button>
-        </div>
-      </nav>
-
       {/* ── NEON ARCADE HEADER ── */}
       {collection === 'games' && theme === 'neon-arcade' && (
         <header style={{ borderBottom: '1px solid rgba(167,139,250,0.2)', background: 'rgba(15,13,26,0.95)', backdropFilter: 'blur(8px)' }}>
           <div className="container mx-auto px-4 py-5 max-w-7xl">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
                 <div className="font-mono text-xs mb-1" style={{ color: 'rgba(167,139,250,0.5)' }}>// GAMEVAULT v2.0 SYSTEM ONLINE</div>
                 <h1 className="font-mono font-black text-2xl tracking-wide"
@@ -206,8 +197,8 @@ function App() {
                   GAME_VAULT.EXE
                 </h1>
               </div>
-              <div className="flex items-center gap-2">
-                <ThemeSelector />
+              <div className="flex flex-wrap items-center gap-2">
+                <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew} size="sm" className="font-mono text-xs">
@@ -254,13 +245,13 @@ function App() {
       {collection === 'games' && theme === 'clean-minimal' && (
         <header style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="container mx-auto px-6 py-6 max-w-7xl">
-            <div className="flex items-end justify-between mb-6">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
               <div>
                 <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground mb-1">Personal Collection</p>
                 <h1 className="text-3xl font-bold tracking-tight">Game Vault</h1>
               </div>
-              <div className="flex items-center gap-2">
-                <ThemeSelector />
+              <div className="flex flex-wrap items-center gap-2">
+                <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew}><Plus size={16} className="mr-1.5" /> Add Game</Button>
@@ -311,7 +302,7 @@ function App() {
               <h1 className="text-4xl font-black tracking-tight" style={{ fontFamily: 'Georgia, serif', color: 'var(--foreground)' }}>The Game Vault</h1>
               <p className="text-sm mt-1" style={{ color: 'var(--muted-foreground)', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>A collector's personal ledger</p>
             </div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div className="stats-bar">
                 {stats.total > 0 && <>
                   <span className="stats-bar-item" style={{ fontFamily: 'Georgia, serif' }}>
@@ -328,8 +319,8 @@ function App() {
                   </span>
                 </>}
               </div>
-              <div className="flex items-center gap-2">
-                <ThemeSelector />
+              <div className="flex flex-wrap items-center gap-2">
+                <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew} size="sm">
@@ -370,7 +361,7 @@ function App() {
       {collection === 'games' && theme === 'dashboard-pro' && (
         <header style={{ borderBottom: '1px solid var(--border)', background: 'var(--background)' }}>
           <div className="container mx-auto px-4 py-3 max-w-7xl">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -387,8 +378,8 @@ function App() {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <ThemeSelector />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} />
                 <Button onClick={handleAddNew} size="sm" className="h-7 text-xs px-3">
@@ -480,6 +471,7 @@ function App() {
       </main> : (
         <HardwareCollection
           categories={catList}
+          onCollectionChange={setCollection}
           platform={platformFilter}
           onPlatformChange={setPlatformFilter}
           items={hardware.items}
