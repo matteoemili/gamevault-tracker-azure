@@ -138,6 +138,7 @@ test('hardware cards retain details and actions across all themes', () => {
         'Special edition', 'https://example.com/image.jpg', 'Edit Controller', 'Delete Controller']) {
         assert.ok(html.includes(expected), `${theme} should include ${expected}`);
       }
+      assert.match(html, /<button[^>]*aria-label="View Controller details"[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<img[^>]*alt="Controller image"[^>]*>[\s\S]*?<\/button>/);
       assert.match(html, /accessory/i);
       assert.match(html, /OLD/);
       assert.match(html.replace(/<[^>]*>/g, ''), /quantity:\s*2/i);
@@ -151,6 +152,9 @@ test('hardware cards retain details and actions across all themes', () => {
       const wantedHtml = renderToStaticMarkup(React.createElement(ThemeProvider, null,
         React.createElement(HardwareCard, { item: { ...item, acquired: false }, available: true, onEdit() {}, onDelete() {} })));
       assert.match(wantedHtml, /status-wanted/);
+      const placeholderHtml = renderToStaticMarkup(React.createElement(ThemeProvider, null,
+        React.createElement(HardwareCard, { item: { ...item, coverUrl: undefined }, available: false, onEdit() {}, onDelete() {} })));
+      assert.match(placeholderHtml, /<button[^>]*aria-label="View Controller details"[^>]*aria-haspopup="dialog"[^>]*>/);
     }
   } finally {
     if (previousStorage === undefined) delete globalThis.localStorage;

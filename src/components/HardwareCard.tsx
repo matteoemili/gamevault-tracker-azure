@@ -2,6 +2,7 @@ import { Pencil, Star, Trash } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useTheme } from '@/contexts/theme-context';
 import { PLATFORM_LOGOS, type Hardware } from '@/lib/types';
 import type { PlatformCategory } from './CategoryDialog';
@@ -17,6 +18,64 @@ interface HardwareCardProps {
 }
 
 export function HardwareCard({ item, category, available, onEdit, onDelete }: HardwareCardProps) {
+  return (
+    <Dialog>
+      <HardwareCardContent item={item} category={category} available={available} onEdit={onEdit} onDelete={onDelete} />
+        <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+          <div className="flex flex-col sm:flex-row">
+            <div className="sm:w-56 flex-shrink-0 bg-muted/40 flex items-center justify-center p-6">
+              <CoverImage platform={item.platform} coverUrl={item.coverUrl} alt={`${item.name} image`}
+                className="w-full rounded shadow-lg" style={{ objectFit: 'contain', maxHeight: '280px' }} />
+            </div>
+            <div className="flex-1 p-6 min-w-0">
+              <DialogHeader className="mb-4">
+                <div className="flex items-center gap-2 mb-1">
+                  {(category?.logoUrl || PLATFORM_LOGOS[item.platform]) && <PlatformLogo platform={item.platform} size="sm" logoUrl={category?.logoUrl} />}
+                  <span className="text-xs text-muted-foreground font-medium">{category?.name ?? item.platform}</span>
+                </div>
+                <DialogTitle className="text-xl leading-snug break-words">{item.name}</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-wrap gap-1.5 mb-5">
+                {item.acquired !== false ? (
+                  <Badge className="bg-indigo-600 text-white dark:bg-indigo-500">Owned</Badge>
+                ) : (
+                  <Badge variant="outline">Wishlist</Badge>
+                )}
+                {item.acquired === false && item.priority && (
+                  <Badge className="bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700/50">
+                    <Star weight="fill" size={10} /> Priority
+                  </Badge>
+                )}
+              </div>
+              <dl className="space-y-2 text-sm">
+                <HardwareDetailRow label="Type">{item.kind === 'console' ? 'Console' : 'Accessory'}</HardwareDetailRow>
+                <HardwareDetailRow label="Quantity">{item.quantity}</HardwareDetailRow>
+                {item.serial && <HardwareDetailRow label="Serial">{item.serial}</HardwareDetailRow>}
+                {item.purchasePrice != null && <HardwareDetailRow label="Purchase price">£{item.purchasePrice.toFixed(2)}</HardwareDetailRow>}
+                {item.notes && (
+                  <div className="pt-2">
+                    <dt className="text-xs font-medium text-muted-foreground mb-1 uppercase tracking-wide">Notes</dt>
+                    <dd className="text-foreground whitespace-pre-wrap break-words rounded bg-muted/50 p-3 text-sm leading-relaxed">{item.notes}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          </div>
+        </DialogContent>
+    </Dialog>
+  );
+}
+
+function HardwareDetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-32 flex-shrink-0 text-xs font-medium text-muted-foreground uppercase tracking-wide pt-0.5">{label}</dt>
+      <dd className="text-foreground font-medium break-words min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+function HardwareCardContent({ item, category, available, onEdit, onDelete }: HardwareCardProps) {
   const { theme } = useTheme();
   const platformName = category?.name ?? item.platform;
   const kind = item.kind === 'console' ? 'Console' : 'Accessory';
@@ -27,8 +86,13 @@ export function HardwareCard({ item, category, available, onEdit, onDelete }: Ha
   const statusColor = owned ? '#4ade80' : priority ? '#fb923c' : '#a78bfa';
   const platformLogo = category?.logoUrl || PLATFORM_LOGOS[item.platform];
   const image = (className: string, retro = false) => (
-    <CoverImage platform={item.platform} coverUrl={item.coverUrl} alt={`${item.name} image`}
-      className={className} style={{ objectFit: 'contain', ...(retro ? { border: '2px solid #c5a572' } : {}) }} />
+    <DialogTrigger asChild>
+      <button type="button" aria-label={`View ${item.name} details`}
+        className={`${className} cursor-pointer hover:opacity-80 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}>
+        <CoverImage platform={item.platform} coverUrl={item.coverUrl} alt={`${item.name} image`}
+          className="w-full h-full" style={{ objectFit: 'contain', ...(retro ? { border: '2px solid #c5a572' } : {}) }} />
+      </button>
+    </DialogTrigger>
   );
   const actions = (className: string, buttonClass: string, size: number, outline = false) => (
     <div className={className}>
