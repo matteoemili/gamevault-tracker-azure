@@ -11,6 +11,12 @@
       }
     },
     {
+      "route": "/access.js",
+      "headers": {
+        "Cache-Control": "no-store"
+      }
+    },
+    {
       "route": "/*",
       "allowedRoles": ["member"],
       "headers": {

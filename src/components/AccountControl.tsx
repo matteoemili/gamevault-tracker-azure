@@ -37,10 +37,12 @@ export function AccountControl() {
     );
   }
   if (state.principal) {
+    const logoutUrl = new URL('/.auth/logout', window.location.origin);
+    logoutUrl.searchParams.set('post_logout_redirect_uri', new URL('/access-denied.html?signed_out=1', window.location.origin).href);
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">Signed in as {state.principal.userDetails}</span>
-        <Button variant="outline" size="sm" asChild><a href="/.auth/logout">Sign out</a></Button>
+        <Button variant="outline" size="sm" asChild><a href={logoutUrl.href}>Sign out</a></Button>
       </div>
     );
   }
