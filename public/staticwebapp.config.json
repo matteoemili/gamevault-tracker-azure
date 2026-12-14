@@ -1,0 +1,30 @@
+{
+  "routes": [
+    {
+      "route": "/.auth/login/github",
+      "statusCode": 404
+    },
+    {
+      "route": "/access-denied.html",
+      "headers": {
+        "Cache-Control": "no-store"
+      }
+    },
+    {
+      "route": "/*",
+      "allowedRoles": ["member"],
+      "headers": {
+        "Cache-Control": "no-store"
+      }
+    }
+  ],
+  "responseOverrides": {
+    "401": {
+      "statusCode": 302,
+      "redirect": "/access-denied.html"
+    },
+    "403": {
+      "rewrite": "/access-denied.html"
+    }
+  }
+}

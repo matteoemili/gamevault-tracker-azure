@@ -30,12 +30,54 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed multi-instance deployment inst
 - 🔍 **Search**: Quickly find games in your collection
 - 📤 **Import/Export**: Backup and restore your game collection
 - ☁️ **Cloud Storage**: Data stored in Azure Table Storage for access anywhere
+- 🔑 **Microsoft Sign-in**: Sign in with a Microsoft account using Azure Static Web Apps
 
 Hardware is stored separately from games in the existing Azure games table.
 Use **Export Hardware** in the header menu to download all hardware as CSV, and
 choose hardware under **Import CSV** to add records from that format. Hardware
 imports create new records and may create duplicates. **Download Template** offers
 separate game and hardware formats. Game CSVs do not include hardware.
+
+### Microsoft sign-in
+
+The account control uses the preconfigured Microsoft Entra ID provider in Azure
+Static Web Apps, which is available on the Free plan. No app registration,
+client secret, or paid identity feature is required. Access to the website
+requires the `member` role, assigned through an invitation:
+
+1. Deploy the app, then open its Static Web App resource in Azure Portal.
+2. Under **Settings > Role Management**, select **Invite**. Choose Microsoft
+   Entra ID, enter the person's Microsoft account email, select the deployed
+   site's domain, and enter `member` as the role. Generate the link.
+3. Send the link to the person, or open it yourself for your own invitation.
+   The recipient must accept it while signed in with the invited account.
+   Repeat for each person. The Free plan allows 25 invited users with custom
+   roles per Static Web App.
+4. Open the deployed site. Visitors without the role see a page with sign-in
+   and invitation instructions. Use **Sign out** in the header to end a session.
+
+Invitations expire (up to seven days); role assignments remain until removed
+under **Role Management**. The preconfigured provider accepts any Microsoft
+account for sign-in, but only invited members can access the website. Each PR
+uses its own Static Web App resource, so create its invitations in that resource
+and select the PR deployment domain.
+
+Local Vite and preview servers do not enforce these rules or provide the
+`/.auth` endpoints. Use the [Static Web Apps CLI auth emulator](https://learn.microsoft.com/azure/static-web-apps/local-development#authorization-and-authentication-emulation)
+and add the `member` role to the mock identity, or test a deployed Static Web App.
+
+Use the direct `azurestaticapps.net` hostname for the Free-plan sign-in flow.
+Microsoft's [manual Front Door integration](https://learn.microsoft.com/azure/static-web-apps/front-door-manual)
+requires Static Web Apps Standard; the optional existing Front Door deployment
+is not covered by this Free-plan sign-in setup. Other Azure resources may incur
+charges independently of Static Web Apps authentication.
+
+**Important:** Website access control does not partition or independently protect
+collection data. The browser receives a shared storage SAS token (or account key), and
+anyone with that credential can access the shared tables independently of
+sign-in, including after their website access is revoked. Do not use this
+deployment for private data. Protecting data requires server-side authorization
+and removing storage credentials from the browser.
 
 ## Technology Stack
 

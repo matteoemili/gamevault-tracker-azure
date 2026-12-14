@@ -19,6 +19,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { CollectionThemeControls, type Collection } from '@/components/CollectionThemeControls';
 import { DarkModeToggle } from '@/components/DarkModeToggle';
+import { AccountControl } from '@/components/AccountControl';
 import { useTheme } from '@/contexts/theme-context';
 import { collectionGridClass } from '@/lib/themes';
 
@@ -235,6 +236,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
+                <AccountControl />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
               </div>
             </div>
@@ -271,6 +273,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
+                <AccountControl />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
               </div>
             </div>
@@ -335,6 +338,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
+                <AccountControl />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
               </div>
             </div>
@@ -375,6 +379,7 @@ function App() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <CollectionThemeControls collection={collection} onCollectionChange={setCollection} />
                 <DarkModeToggle />
+                <AccountControl />
                 <ImportExportMenu games={games || []} onImport={handleImport} onRefresh={handleRefresh} categories={catList} onCategoriesChange={handleCategoriesChange} {...hardwareMenuProps} />
               </div>
             </div>
