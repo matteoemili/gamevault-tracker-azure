@@ -26,6 +26,11 @@ async function checkAccount() {
     const principal = payload.clientPrincipal;
 
     if (principal === null) {
+      try {
+        sessionStorage.removeItem('gamevault-access-redirect');
+      } catch (error) {
+        console.warn('Unable to clear automatic navigation state:', error);
+      }
       heading.textContent = new URLSearchParams(location.search).has('signed_out') ? 'You are signed out' : 'Welcome to GameVault';
       message.textContent = 'Sign in with an invited Microsoft account to access the collection.';
       const loginUrl = new URL('/.auth/login/aad', location.origin);
@@ -43,11 +48,23 @@ async function checkAccount() {
     identity.hidden = false;
     logout.hidden = false;
     if (principal.userRoles.includes('member')) {
-      heading.textContent = 'Your account is ready';
-      message.textContent = 'Your invitation has been accepted. Continue to your collection.';
       primary.href = '/';
       primary.textContent = 'Open GameVault';
       primary.hidden = false;
+      heading.textContent = 'Your account is ready';
+      message.textContent = 'Continue to your collection.';
+      try {
+        if (sessionStorage.getItem('gamevault-access-redirect') !== 'pending') {
+          sessionStorage.setItem('gamevault-access-redirect', 'pending');
+          heading.textContent = 'Opening GameVault';
+          message.textContent = 'Taking you to your collection.';
+          location.replace('/');
+        } else {
+          message.textContent = 'GameVault could not open automatically. Try again, or sign out and sign in again.';
+        }
+      } catch (error) {
+        console.warn('Automatic navigation is unavailable:', error);
+      }
     } else {
       heading.textContent = 'Invitation required';
       message.textContent = 'This account does not have access. Ask the owner for an invitation and open its link, or sign out to use another account.';

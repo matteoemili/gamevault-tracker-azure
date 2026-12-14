@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 
 let server;
 let getClientPrincipal;
+let clearAccessRedirect;
 
 before(async () => {
   server = await createServer({
@@ -11,11 +12,26 @@ before(async () => {
     optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, ws: false },
   });
-  ({ getClientPrincipal } = await server.ssrLoadModule('/src/lib/auth.ts'));
+  ({ getClientPrincipal, clearAccessRedirect } = await server.ssrLoadModule('/src/lib/auth.ts'));
 });
 
 after(async () => {
   await server?.close();
+});
+
+test('opening the collection resets the automatic navigation guard', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+    else Reflect.deleteProperty(globalThis, 'sessionStorage');
+  });
+  const values = new Map([['gamevault-access-redirect', 'pending']]);
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { removeItem: key => values.delete(key) },
+  });
+  clearAccessRedirect();
+  assert.equal(values.has('gamevault-access-redirect'), false);
 });
 
 test('reads anonymous and signed-in Static Web Apps sessions', async t => {

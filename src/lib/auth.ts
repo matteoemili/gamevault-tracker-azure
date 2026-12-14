@@ -4,6 +4,14 @@ export interface ClientPrincipal {
   userDetails: string;
 }
 
+export function clearAccessRedirect(): void {
+  try {
+    sessionStorage.removeItem('gamevault-access-redirect');
+  } catch (error) {
+    console.warn('Unable to clear automatic navigation state:', error);
+  }
+}
+
 export async function getClientPrincipal(): Promise<ClientPrincipal | null> {
   const response = await fetch('/.auth/me', { cache: 'no-store' });
   if (!response.ok) {
