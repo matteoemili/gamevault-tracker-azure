@@ -4,7 +4,7 @@ set -e
 EXPECTED_URL="https://${STATIC_WEB_APP_DEFAULT_HOSTNAME}"
 DEPLOYED_URL="${DEPLOYED_URL%/}"
 DEPLOYED_HOSTNAME="${DEPLOYED_URL#https://}"
-if [ "$EVENT_NAME" = "pull_request" ]; then
+if [ "$EVENT_NAME" = "pull_request" ] && [ "${DEPLOYMENT_TARGET:-}" != "default" ]; then
   DEFAULT_SUBDOMAIN="${STATIC_WEB_APP_DEFAULT_HOSTNAME%%.*}"
   case "$DEPLOYED_HOSTNAME" in
     "${DEFAULT_SUBDOMAIN}-${PR_NUMBER}."*.azurestaticapps.net) ;;

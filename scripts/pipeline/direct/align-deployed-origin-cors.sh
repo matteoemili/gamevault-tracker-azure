@@ -3,8 +3,7 @@ set -e
 
 # Required environment: STORAGE_ACCOUNT, AZURE_RESOURCE_GROUP, DEPLOYED_HOSTNAME.
 # Aligns Table Storage CORS with the hostname the application is actually served
-# from. Pull request previews use a generated hostname that the instance
-# deployment cannot know in advance, so it is added here instead.
+# from. Older PR deployments used preview hostnames, which can be pruned.
 if [ -z "${DEPLOYED_HOSTNAME:-}" ]; then
   echo "::error::Deployed hostname is required to align Table Storage CORS."
   exit 1

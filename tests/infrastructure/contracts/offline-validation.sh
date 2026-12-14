@@ -137,6 +137,7 @@ for contract_test in \
   "$PROJECT_ROOT/tests/infrastructure/contracts/validate-infrastructure-workflow.sh" \
   "$PROJECT_ROOT/tests/infrastructure/contracts/front-door-registration-workflow.sh" \
   "$PROJECT_ROOT/tests/infrastructure/contracts/direct-deployment-workflow.sh" \
+  "$PROJECT_ROOT/tests/infrastructure/contracts/pr-default-deployment.sh" \
   "$PROJECT_ROOT/tests/infrastructure/contracts/production-pinning.sh" \
   "$PROJECT_ROOT/tests/infrastructure/contracts/cors-add-origin.sh"
 do
