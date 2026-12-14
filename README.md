@@ -59,8 +59,8 @@ requires the `member` role, assigned through an invitation:
 Invitations expire (up to seven days); role assignments remain until removed
 under **Role Management**. The preconfigured provider accepts any Microsoft
 account for sign-in, but only invited members can access the website. Each PR
-uses its own Static Web App resource, so create its invitations in that resource
-and select the PR deployment domain.
+uses its own Static Web App resource and default hostname, so create its
+invitations in that resource and select its default domain.
 
 Local Vite and preview servers do not enforce these rules or provide the
 `/.auth` endpoints. Use the [Static Web Apps CLI auth emulator](https://learn.microsoft.com/azure/static-web-apps/local-development#authorization-and-authentication-emulation)

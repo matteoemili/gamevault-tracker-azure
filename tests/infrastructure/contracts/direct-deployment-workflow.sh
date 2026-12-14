@@ -150,6 +150,18 @@ if [ -f "$DIRECT_WORKFLOW" ] && [ -f "$FRONT_DOOR_WORKFLOW" ]; then
     "$DIRECT_WORKFLOW" './scripts/pipeline/infrastructure/deploy-infrastructure.sh'
   require_file_text "simplified workflow reuses deployment validation" \
     "$DIRECT_WORKFLOW" './scripts/pipeline/application/validate-static-web-app-deployment.sh'
+  require_file_text "PRs deploy to their own default environment" \
+    "$DIRECT_WORKFLOW" './scripts/pipeline/direct/deploy-pr-default.sh'
+  require_between "PR deployment uses its isolated deployment token" \
+    "$DIRECT_WORKFLOW" 'name: Deploy PR application to its default environment' 'name: Build And Deploy' \
+    'SWA_CLI_DEPLOYMENT_TOKEN: ${{ steps.get_token.outputs.swa_token }}'
+  require_between "existing deployment action excludes PRs" \
+    "$DIRECT_WORKFLOW" 'name: Build And Deploy' 'name: Validate Static Web App Deployment' \
+    "if: github.event_name != 'pull_request'"
+  require_file_text "direct workflow validates the default hostname" \
+    "$DIRECT_WORKFLOW" 'DEPLOYMENT_TARGET: default'
+  require_file_absent "cleanup does not close an unused preview environment" \
+    "$DIRECT_WORKFLOW" 'action: "close"'
 
   # Publication ordering: nothing is published before the upload is validated.
   require_order "application upload precedes deployment validation" \

@@ -149,7 +149,27 @@ jobs:
           VITE_AZURE_CATEGORIES_TABLE_NAME: ${{ needs.deploy_infrastructure.outputs.categoriesTableName }}
         run: ./scripts/pipeline/application/create-production-environment-file.sh
 
+      - name: Set up Node for PR deployment
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build PR application
+        if: github.event_name == 'pull_request'
+        run: npm ci && npm run build
+
+      - name: Deploy PR application to its default environment
+        if: github.event_name == 'pull_request'
+        id: deploy_pr
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SWA_CLI_DEPLOYMENT_TOKEN: ${{ steps.get_token.outputs.swa_token }}
+        run: ./scripts/pipeline/direct/deploy-pr-default.sh
+
       - name: Build And Deploy
+        if: github.event_name != 'pull_request'
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
         with:
@@ -166,9 +186,10 @@ jobs:
       - name: Validate Static Web App Deployment
         id: validate_swa
         env:
-          DEPLOYED_URL: ${{ steps.builddeploy.outputs.static_web_app_url }}
+          DEPLOYED_URL: ${{ steps.deploy_pr.outputs.deployedUrl || steps.builddeploy.outputs.static_web_app_url }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          DEPLOYMENT_TARGET: default
         run: ./scripts/pipeline/application/validate-static-web-app-deployment.sh
 
       - name: Configure Static Web App Settings
@@ -218,20 +239,6 @@ jobs:
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS_SPONSORSHIP }}
-
-      - name: Find and Close Staging Environment
-        id: find_swa
-        env:
-          RESOURCE_GROUP: ${{ steps.pr_instance.outputs.resourceGroup }}
-        run: ./scripts/pipeline/pull-request/find-static-web-app.sh
-
-      - name: Close Pull Request
-        if: steps.find_swa.outputs.found == 'true'
-        id: closepullrequest
-        uses: Azure/static-web-apps-deploy@v1
-        with:
-          azure_static_web_apps_api_token: ${{ steps.find_swa.outputs.swa_token }}
-          action: "close"
 
       - name: Delete PR Resource Group
         if: steps.pr_instance.outputs.resourceGroup != ''

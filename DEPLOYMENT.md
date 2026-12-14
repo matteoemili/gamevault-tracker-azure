@@ -72,7 +72,9 @@ Redeploy to an existing instance:
 
 **Result**: Updates the selected non-production instance with new code. For
 production, select `prod` on the `main` branch and leave the instance ID empty
-or use `49d433f9`. PR deployments use separate `pr<number>` resource groups.
+or use `49d433f9`. PR deployments use separate `pr<number>` resource groups
+and deploy to the default hostname of their own Static Web App, not to an
+additional preview environment. Closing the PR deletes its resource group.
 
 ## 📋 Instance Management
 
