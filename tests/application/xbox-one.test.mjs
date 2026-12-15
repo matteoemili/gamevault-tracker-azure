@@ -12,6 +12,7 @@ let suggestions;
 let csv;
 let covers;
 let xboxCovers;
+let coverCatalog;
 let Calendar;
 
 before(async () => {
@@ -23,13 +24,14 @@ before(async () => {
     },
     server: { middlewareMode: true },
   });
-  [categories, types, suggestions, csv, covers, xboxCovers, { Calendar }] = await Promise.all([
+  [categories, types, suggestions, csv, covers, xboxCovers, coverCatalog, { Calendar }] = await Promise.all([
     server.ssrLoadModule('/src/lib/categories.ts'),
     server.ssrLoadModule('/src/lib/types.ts'),
     server.ssrLoadModule('/src/lib/platform-suggestions.ts'),
     server.ssrLoadModule('/src/lib/csv.ts'),
     server.ssrLoadModule('/src/lib/covers.ts'),
     server.ssrLoadModule('/src/lib/xbox-covers.ts'),
+    server.ssrLoadModule('/src/lib/cover-catalog.ts'),
     server.ssrLoadModule('/src/components/ui/calendar.tsx'),
   ]);
 });
@@ -45,6 +47,17 @@ test('Xbox One is a separate default platform from the original Xbox', () => {
   assert.equal(xboxOne[0].name, types.PLATFORM_NAMES.XBOXONE);
   assert.equal(xboxOne[0].logoUrl, types.PLATFORM_LOGOS.XBOXONE);
   assert.equal(categories.DEFAULT_CATEGORIES.find(category => category.id === 'XBOX').name, 'Xbox');
+});
+
+test('Wii and Switch are available as distinct default platform categories', () => {
+  for (const id of ['WII', 'SWITCH']) {
+    const category = categories.DEFAULT_CATEGORIES.filter(item => item.id === id);
+    assert.equal(category.length, 1);
+    assert.equal(category[0].name, types.PLATFORM_NAMES[id]);
+    assert.equal(category[0].logoUrl, types.PLATFORM_LOGOS[id]);
+  }
+  assert.deepEqual(categories.availableNintendoCategories([]).map(item => item.id), ['WII', 'SWITCH']);
+  assert.deepEqual(categories.availableNintendoCategories([{ id: 'wii' }, { id: 'nsw' }]), []);
 });
 
 test('Xbox One has exactly three unique suggestions, not saved game records', () => {
@@ -75,28 +88,107 @@ test('CSV round-trips Xbox One games without changing ownership or original Xbox
   );
 });
 
-test('Xbox One uses placeholder covers without affecting supported serial lookups', () => {
+test('Xbox One has no serial URL template and PlayStation serial lookups still work', () => {
   assert.equal(covers.buildCoverUrl('XBOXONE', 'EXAMPLE'), null);
   assert.equal(covers.buildCoverUrl('PS1', 'sces00001'),
     'https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/SCES-00001.jpg');
 });
 
-test('Xbox covers try title then serial; custom URLs override serial covers elsewhere', () => {
+test('game covers fall back from inference to serial to explicit URL', () => {
   const automatic = covers.buildCoverUrl('PS1', 'sces00001');
   const custom = 'https://example.com/cover.jpg';
-  const xboxAutomatic = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/004/cover_front_thumbnail.jpg';
-  const xboxTitle = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/100/cover_front_thumbnail.jpg';
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [custom, automatic]);
+  const inferred = 'https://example.com/inferred.jpg';
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, inferred), [inferred, automatic, custom]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [automatic, custom]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001'), [automatic]);
-  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic), [xboxAutomatic, custom]);
-  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic, xboxTitle), [xboxTitle, xboxAutomatic, custom]);
-  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic, xboxAutomatic), [xboxAutomatic, custom]);
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, xboxAutomatic, xboxTitle), [custom, automatic]);
-  assert.deepEqual(covers.coverCandidates('XBOX', '4d530004', undefined, xboxAutomatic), [xboxAutomatic]);
   assert.deepEqual(covers.coverCandidates('PC', undefined, custom), [custom]);
   assert.deepEqual(covers.coverCandidates('PC'), []);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', automatic), [automatic]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', 'javascript:alert(1)'), [automatic]);
+  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, inferred, automatic), [inferred, automatic, custom]);
+  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, automatic, automatic), [automatic, custom]);
+});
+
+test('Wii serials use region-specific covers before explicit URLs', () => {
+  const custom = 'https://example.com/cover.jpg';
+  const inferred = 'https://example.com/inferred.jpg';
+  const serial = 'https://art.gametdb.com/wii/cover/EN/RMCP01.png';
+  assert.equal(covers.buildCoverUrl('WII', 'rmcp01'), serial);
+  assert.equal(covers.buildCoverUrl('wii', 'RMCE01'), 'https://art.gametdb.com/wii/cover/US/RMCE01.png');
+  assert.equal(covers.buildCoverUrl('WII', 'invalid'), null);
+  assert.equal(covers.buildCoverUrl('WII', 'RMCX01'), null);
+  assert.deepEqual(covers.coverCandidates('WII', 'RMCP01', custom, inferred), [inferred, serial, custom]);
+  assert.deepEqual(covers.coverCandidates('SWITCH', '0100000000000000', custom), [custom]);
+});
+
+test('catalog inference resolves console and store titles with cached requests', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = new Map();
+  const dat = `game (\n name "Example Game (Europe)"\n serial "SCES-00001"\n)\n` +
+    `game (\n name "Example Game (USA) (Disc 2 of 2)"\n serial "SLUS-00001"\n)\n` +
+    `game (\n name "Example Game (USA) (Disc 1 of 2)"\n serial "SLUS-00002"\n)\n` +
+    `game (\n name "Example Game 2 (USA)"\n serial "SLUS-00003"\n)\n`;
+  globalThis.fetch = async url => {
+    requests.set(url, (requests.get(url) ?? 0) + 1);
+    if (url.includes('Nintendo%20-%20Wii.dat')) return new Response(
+      'game (\n name "Example Game (Europe)"\n serial "RMCP01"\n)\n' +
+      'game (\n name "Example Game (USA)"\n serial "RMCE01"\n)\n',
+    );
+    if (url.includes('libretro-database')) return new Response(dat);
+    if (url.includes('/nintendo/d.json')) return Response.json([
+      { name: 'Duplicate', type: 'game', image: 'https://assets.nintendo.com/one.jpg', platforms: ['Switch'] },
+      { name: 'Duplicate', type: 'game', image: 'https://assets.nintendo.com/two.jpg', platforms: ['Switch'] },
+    ]);
+    return Response.json([
+      { name: 'Example Game', type: 'game', image: url.includes('steam/')
+        ? 'https://shared.akamai.steamstatic.com/cover.jpg'
+        : url.includes('nintendo/') ? 'https://assets.nintendo.com/cover.jpg'
+        : 'https://store-images.s-microsoft.com/cover.jpg', platforms: ['Windows', 'Xbox One', 'Switch'] },
+      { name: 'Example Game 2', type: 'game', image: 'https://example.com/other.jpg', platforms: ['Windows', 'Xbox One'] },
+    ]);
+  };
+  try {
+    for (const platform of ['PS1', 'PS2', 'PS3', 'PSP']) {
+      const [result, again] = await Promise.all([
+        coverCatalog.findCatalogCovers(platform, 'Example Game'),
+        coverCatalog.findCatalogCovers(platform, 'Example Game 2'),
+      ]);
+      assert.equal(result.titleUrl, covers.buildCoverUrl(platform, 'SLUS-00002'));
+      assert.equal(again.titleUrl, covers.buildCoverUrl(platform, 'SLUS-00003'));
+      assert.equal((await coverCatalog.findCatalogCovers(platform, 'Example')).titleUrl, undefined);
+    }
+    assert.equal((await coverCatalog.findCatalogCovers('XBOXONE', 'Example Game')).titleUrl,
+      'https://store-images.s-microsoft.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('PC', 'Example Game')).titleUrl,
+      'https://shared.akamai.steamstatic.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('WII', 'Example Game')).titleUrl,
+      'https://art.gametdb.com/wii/cover/US/RMCE01.png');
+    assert.equal((await coverCatalog.findCatalogCovers('SWITCH', 'Example Game')).titleUrl,
+      'https://assets.nintendo.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('NSW', 'Example Game')).titleUrl,
+      'https://assets.nintendo.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('SWITCH', 'Duplicate')).titleUrl, undefined);
+    assert.deepEqual(await coverCatalog.findCatalogCovers('OTHER', 'Example Game'), {});
+    assert.ok([...requests.values()].every(count => count === 1));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('failed catalog requests can be retried', async () => {
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    return requests === 1 ? new Response('', { status: 503 }) : Response.json([]);
+  };
+  try {
+    await assert.rejects(coverCatalog.findCatalogCovers('XBOXONE', 'Retry'), /503/);
+    assert.deepEqual(await coverCatalog.findCatalogCovers('XBOXONE', 'Retry'), { titleUrl: undefined });
+    assert.equal(requests, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('Xbox cover lookup matches complete titles, handles aliases and falls back to serial', async () => {
@@ -148,6 +240,7 @@ test('Xbox cover lookup matches complete titles, handles aliases and falls back 
     assert.equal(requests, 0);
     await assert.rejects(xboxCovers.findXboxCovers('Halo 2'), /503/);
     assert.deepEqual(await xboxCovers.findXboxCovers(' HALO: Combat Evolved ', 'MS10010W'), { titleUrl: halo, serialUrl: halo2 });
+    assert.deepEqual(await coverCatalog.findCatalogCovers('XBOX', 'Halo: Combat Evolved', 'MS10010W'), { titleUrl: halo, serialUrl: halo2 });
     assert.equal((await xboxCovers.findXboxCovers('Halo', '0x4D530004')).serialUrl, halo);
     assert.equal((await xboxCovers.findXboxCovers('Halo', 'MS00402A')).titleUrl, undefined);
     assert.equal((await xboxCovers.findXboxCovers('', 'MS-004')).serialUrl, halo);

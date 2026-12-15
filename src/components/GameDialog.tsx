@@ -200,9 +200,7 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
               placeholder="https://example.com/cover.jpg"
             />
             <p className="text-xs text-muted-foreground">
-              {formData.platform?.toUpperCase() === 'XBOX'
-                ? 'Optional fallback if no title or serial-based cover is available.'
-                : 'Optional fallback if no serial-based cover is available.'}
+              Optional fallback if no title or serial-based cover is available.
             </p>
           </div>
 

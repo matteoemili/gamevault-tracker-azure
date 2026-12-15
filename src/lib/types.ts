@@ -41,7 +41,9 @@ export const PLATFORM_LOGOS: Record<string, string> = {
   PSP: 'https://upload.wikimedia.org/wikipedia/commons/0/0e/PSP_Logo.svg',
   PC: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Pc_game_logo.png/600px-Pc_game_logo.png',
   XBOX: 'https://upload.wikimedia.org/wikipedia/commons/4/43/Xbox_Logo.svg',
-  XBOXONE: xboxOneLogo
+  XBOXONE: xboxOneLogo,
+  WII: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Wii.svg',
+  SWITCH: 'https://upload.wikimedia.org/wikipedia/commons/5/5d/Nintendo_Switch_Logo.svg',
 };
 
 export const PLATFORM_NAMES: Record<string, string> = {
@@ -51,5 +53,7 @@ export const PLATFORM_NAMES: Record<string, string> = {
   PSP: 'PlayStation Portable',
   PC: 'PC',
   XBOX: 'Xbox',
-  XBOXONE: 'Xbox One'
+  XBOXONE: 'Xbox One',
+  WII: 'Wii',
+  SWITCH: 'Nintendo Switch',
 };

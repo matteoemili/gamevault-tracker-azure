@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Trash, Plus, Pencil } from '@phosphor-icons/react';
 import { toast } from 'sonner';
-import { XBOX_ONE_CATEGORY } from '@/lib/categories';
+import { availableNintendoCategories, XBOX_ONE_CATEGORY } from '@/lib/categories';
 
 export interface PlatformCategory {
   id: string;
@@ -124,6 +124,17 @@ export function CategoryDialog({ open, onOpenChange, categories, onSave }: Categ
                 Add Xbox One
               </Button>
             )}
+            {availableNintendoCategories(localCategories).map(preset => (
+              <Button
+                key={preset.id}
+                type="button"
+                variant="outline"
+                onClick={() => setLocalCategories(prev => [...prev, { ...preset }])}
+              >
+                <Plus className="mr-2" />
+                Add {preset.name}
+              </Button>
+            ))}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="category-shortform">Platform Shortform</Label>

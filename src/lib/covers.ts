@@ -6,6 +6,7 @@
  *   PS2 → https://github.com/xlenore/ps2-covers      (covers/default/<SERIAL>.jpg, dashed)
  *   PS3 → https://github.com/SvenGDK/PSMT-Covers     (PS3/<SERIALNODASH>.JPG, no dash, uppercase .JPG)
  *   PSP → https://github.com/Andiweli/HexFlow-Covers  (Covers/PSP/<SERIALNODASH>.png, no dash, lowercase .png)
+ *   Wii → https://www.gametdb.com/ (region-specific covers keyed by game ID)
  *
  * Images are fetched directly by the browser — nothing is saved locally.
  * For any other platform, buildCoverUrl returns null.
@@ -52,6 +53,10 @@ const COVER_URL_TEMPLATES: Record<string, (serial: string) => string> = {
     `https://raw.githubusercontent.com/Andiweli/HexFlow-Covers/main/Covers/PSP/${serial.replace(/-/g, '')}.png`,
 };
 
+const WII_COVER_REGIONS: Record<string, string> = {
+  E: 'US', P: 'EN', J: 'JA', K: 'KO', D: 'DE', F: 'FR', I: 'IT', S: 'ES', U: 'AU',
+};
+
 /**
  * Returns a candidate cover-art URL for the given platform + serial, or null
  * when no cover source is available for that platform.
@@ -60,6 +65,12 @@ const COVER_URL_TEMPLATES: Record<string, (serial: string) => string> = {
  * @param serial    The raw serial string entered by the user.
  */
 export function buildCoverUrl(platform: string, serial: string): string | null {
+  if (platform.toUpperCase() === 'WII') {
+    const gameId = serial.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(gameId)) return null;
+    const region = WII_COVER_REGIONS[gameId[3]];
+    return region ? `https://art.gametdb.com/wii/cover/${region}/${gameId}.png` : null;
+  }
   const template = COVER_URL_TEMPLATES[platform.toUpperCase()];
   if (!template) return null;
 
@@ -82,16 +93,15 @@ export function coverCandidates(
   platform: string,
   serial?: string,
   customUrl?: string,
-  resolvedXboxCoverUrl?: string,
-  resolvedXboxTitleUrl?: string,
+  inferredUrl?: string,
+  resolvedSerialUrl?: string,
 ): string[] {
   const custom = customUrl?.trim();
-  const automatic = (serial ? buildCoverUrl(platform, serial) : null)
-    ?? (platform.toUpperCase() === 'XBOX' ? resolvedXboxCoverUrl ?? null : null);
-  const titleCover = platform.toUpperCase() === 'XBOX' ? resolvedXboxTitleUrl : null;
-  const customCover = custom && isValidCoverUrl(custom) ? custom : null;
-  const candidates = platform.toUpperCase() === 'XBOX'
-    ? [titleCover, automatic, customCover]
-    : [customCover, automatic];
-  return [...new Set(candidates.filter((url): url is string => !!url))];
+  const automatic = resolvedSerialUrl ?? (serial ? buildCoverUrl(platform, serial) : null);
+  return [...new Set([
+    inferredUrl && isValidCoverUrl(inferredUrl) ? inferredUrl : null,
+    automatic && isValidCoverUrl(automatic) ? automatic : null,
+    custom && isValidCoverUrl(custom) ? custom : null,
+  ]
+    .filter((url): url is string => !!url))];
 }

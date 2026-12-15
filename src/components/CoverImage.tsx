@@ -1,11 +1,11 @@
 import { useEffect, useState, CSSProperties } from 'react';
 import { coverCandidates } from '@/lib/covers';
-import { findXboxCovers } from '@/lib/xbox-covers';
+import { findCatalogCovers } from '@/lib/cover-catalog';
 import placeholderSrc from '@/assets/cover-placeholder.svg';
 
 interface CoverImageProps {
   platform: string;
-  /** Game title used for Original Xbox cover lookup. */
+  /** Game title used for catalog-based cover inference. */
   name?: string;
   /** Optional serial or platform-specific lookup ID used to resolve the cover URL. */
   serial?: string;
@@ -20,40 +20,30 @@ interface CoverImageProps {
 }
 
 /**
- * Displays the title-based Xbox cover, then the serial-based cover, a custom
- * URL, and finally a neutral placeholder.
+ * Displays an inferred cover, then a serial-based cover, custom URL, or placeholder.
  *
- * Cover images use <img> requests to avoid CORS preflights. Original Xbox
- * Title IDs are resolved through a cached catalog lookup.
+ * Catalog requests are shared; images use normal browser caching.
  */
 export function CoverImage({ platform, name, serial, coverUrl, alt, className, style, onClick }: CoverImageProps) {
-  const [resolvedXboxCover, setResolvedXboxCover] = useState<{
-    name?: string; serial?: string; titleUrl?: string; serialUrl?: string;
+  const [resolved, setResolved] = useState<{
+    platform: string; name?: string; serial?: string; titleUrl?: string; serialUrl?: string;
   } | null>(null);
 
   useEffect(() => {
     let active = true;
-    setResolvedXboxCover(null);
-
-    if (platform.toUpperCase() !== 'XBOX' || (!name && !serial)) {
-      return () => { active = false; };
-    }
-
-    void findXboxCovers(name, serial)
-      .then(covers => {
-        if (active) setResolvedXboxCover({ name, serial, ...covers });
-      })
-      .catch(error => {
-        if (active) console.error('Could not resolve Original Xbox cover.', error);
+    if (name || (platform.toUpperCase() === 'XBOX' && serial)) {
+      void findCatalogCovers(platform, name, serial).then(result => {
+        if (active) setResolved({ platform, name, serial, ...result });
+      }).catch(error => {
+        if (active) console.error(`Could not resolve ${platform} cover.`, error);
       });
-
+    }
     return () => { active = false; };
   }, [platform, name, serial]);
 
-  const resolved = platform.toUpperCase() === 'XBOX'
-    && resolvedXboxCover?.name === name && resolvedXboxCover?.serial === serial
-    ? resolvedXboxCover : null;
-  const candidates = coverCandidates(platform, serial, coverUrl, resolved?.serialUrl, resolved?.titleUrl);
+  const current = resolved?.platform === platform && resolved.name === name && resolved.serial === serial
+    ? resolved : null;
+  const candidates = coverCandidates(platform, serial, coverUrl, current?.titleUrl, current?.serialUrl);
   return (
     <CoverImageWithFallback
       key={JSON.stringify(candidates)}
@@ -69,7 +59,7 @@ export function CoverImage({ platform, name, serial, coverUrl, alt, className, s
 
 function CoverImageWithFallback({
   candidates, serial, alt, className, style, onClick,
-}: Omit<CoverImageProps, 'platform' | 'coverUrl'> & { candidates: string[] }) {
+}: Omit<CoverImageProps, 'platform' | 'name' | 'coverUrl'> & { candidates: string[] }) {
   const [index, setIndex] = useState(0);
   const imgSrc = candidates[index] ?? placeholderSrc;
 

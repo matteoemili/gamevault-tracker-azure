@@ -13,8 +13,15 @@
 - **Add Your First Xbox One Game** opens the game form with Xbox One selected.
   Games use the same tracking and CSV import/export features as other platforms;
   use `XBOXONE` in the CSV Platform column.
-- Xbox One cover art currently uses the neutral placeholder, like other platforms
-  without a configured serial-based cover source.
+- Xbox One covers use title inference, then an explicit cover URL.
+
+## Wii and Nintendo Switch
+
+- New collections include `WII` and `SWITCH`. For existing collections, open
+  **Manage Categories**, add the desired platform, and save.
+- Wii covers use title inference, then the six-character Wii game ID, then an
+  explicit URL. Switch covers use title inference and then the explicit URL.
+  Custom Switch categories with shortform `NSW` also support title inference.
 
 Run `npm run test:app` for platform metadata, suggestions, CSV round-trip, and
 cover fallback regression tests.

@@ -7,6 +7,19 @@ export const XBOX_ONE_CATEGORY: PlatformCategory = {
   logoUrl: PLATFORM_LOGOS.XBOXONE
 };
 
+export const NINTENDO_CATEGORIES: PlatformCategory[] = ['WII', 'SWITCH'].map(id => ({
+  id,
+  name: PLATFORM_NAMES[id],
+  logoUrl: PLATFORM_LOGOS[id],
+}));
+
+export function availableNintendoCategories(categories: PlatformCategory[]): PlatformCategory[] {
+  return NINTENDO_CATEGORIES.filter(preset =>
+    !categories.some(category => category.id.toUpperCase() === preset.id
+      || (preset.id === 'SWITCH' && category.id.toUpperCase() === 'NSW'))
+  );
+}
+
 export const DEFAULT_CATEGORIES: PlatformCategory[] = [
   {
     id: 'PS1',
@@ -38,5 +51,6 @@ export const DEFAULT_CATEGORIES: PlatformCategory[] = [
     name: 'Xbox',
     logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/43/Xbox_Logo.svg'
   },
-  XBOX_ONE_CATEGORY
+  XBOX_ONE_CATEGORY,
+  ...NINTENDO_CATEGORIES,
 ];
