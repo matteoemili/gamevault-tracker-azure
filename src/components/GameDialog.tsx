@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Game, Platform } from '@/lib/types';
+import { findXboxCovers } from '@/lib/xbox-covers';
 import type { XboxCover } from '@/lib/xbox-covers';
 import { PlatformCategory } from './CategoryDialog';
 import { XboxCoverSearch } from './XboxCoverSearch';
@@ -67,6 +68,17 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
     if (!open || !defaultPlatform) return;
     setFormData(prev => (prev.platform ? prev : { ...prev, platform: defaultPlatform }));
   }, [open, defaultPlatform]);
+
+  useEffect(() => {
+    if (!open || formData.platform?.toUpperCase() !== 'XBOX' || !formData.name?.trim()) return;
+
+    const timer = window.setTimeout(() => {
+      void findXboxCovers(formData.name).catch(error => {
+        console.error('Could not search Original Xbox covers.', error);
+      });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [open, formData.platform, formData.name]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,7 +200,9 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
               placeholder="https://example.com/cover.jpg"
             />
             <p className="text-xs text-muted-foreground">
-              Optional fallback if no serial-based cover is available.
+              {formData.platform?.toUpperCase() === 'XBOX'
+                ? 'Optional fallback if no title or serial-based cover is available.'
+                : 'Optional fallback if no serial-based cover is available.'}
             </p>
           </div>
 

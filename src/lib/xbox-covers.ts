@@ -30,7 +30,13 @@ function loadCatalog(): Promise<XboxCover[]> {
       })
       .then(data => {
         if (!Array.isArray(data)) throw new Error('Xbox cover catalog has an invalid format.');
-        return data.filter(isXboxCover);
+        return data.filter(isXboxCover).map(cover => ({
+          ...cover,
+          cover_url: cover.cover_url.replace(
+            COVER_URL_PREFIX,
+            'https://raw.githubusercontent.com/igiteam/xbox-covers/main/',
+          ),
+        }));
       })
       .catch(error => {
         catalogPromise = undefined;
@@ -69,6 +75,25 @@ function titleIdFromSerial(serial: string): string | undefined {
     .join('');
   const gameId = Number(match[2]).toString(16).padStart(4, '0');
   return `${publisherId}${gameId}`;
+}
+
+export async function findXboxCovers(name?: string, serial?: string): Promise<{
+  titleUrl?: string;
+  serialUrl?: string;
+}> {
+  const title = normaliseTitle(name ?? '');
+  const titleId = serial ? titleIdFromSerial(serial) : undefined;
+  if (!title && !titleId) return {};
+
+  const catalog = await loadCatalog();
+  const titleMatches = title
+    ? catalog.filter(cover => cover.title.split('~').some(variant => normaliseTitle(variant) === title))
+    : [];
+  const titleUrls = new Set(titleMatches.map(cover => cover.cover_url));
+  return {
+    titleUrl: titleUrls.size === 1 ? titleMatches[0].cover_url : undefined,
+    serialUrl: titleId ? catalog.find(cover => cover.serial.toLowerCase() === titleId)?.cover_url : undefined,
+  };
 }
 
 export async function findXboxCoverBySerial(serial: string): Promise<XboxCover | undefined> {

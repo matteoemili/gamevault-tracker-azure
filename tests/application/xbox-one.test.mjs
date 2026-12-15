@@ -81,13 +81,17 @@ test('Xbox One uses placeholder covers without affecting supported serial lookup
     'https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/SCES-00001.jpg');
 });
 
-test('serial-based covers take precedence over custom URLs, which remain fallbacks', () => {
+test('Xbox covers try title then serial; custom URLs override serial covers elsewhere', () => {
   const automatic = covers.buildCoverUrl('PS1', 'sces00001');
   const custom = 'https://example.com/cover.jpg';
   const xboxAutomatic = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/004/cover_front_thumbnail.jpg';
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [automatic, custom]);
+  const xboxTitle = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/100/cover_front_thumbnail.jpg';
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [custom, automatic]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001'), [automatic]);
   assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic), [xboxAutomatic, custom]);
+  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic, xboxTitle), [xboxTitle, xboxAutomatic, custom]);
+  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic, xboxAutomatic), [xboxAutomatic, custom]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, xboxAutomatic, xboxTitle), [custom, automatic]);
   assert.deepEqual(covers.coverCandidates('XBOX', '4d530004', undefined, xboxAutomatic), [xboxAutomatic]);
   assert.deepEqual(covers.coverCandidates('PC', undefined, custom), [custom]);
   assert.deepEqual(covers.coverCandidates('PC'), []);
@@ -95,9 +99,10 @@ test('serial-based covers take precedence over custom URLs, which remain fallbac
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', 'javascript:alert(1)'), [automatic]);
 });
 
-test('Original Xbox cover search matches title terms and ignores untrusted image URLs', async () => {
+test('Xbox cover lookup matches complete titles, handles aliases and falls back to serial', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify([
+  let requests = 0;
+  const catalog = [
     {
       title: 'Halo: Combat Evolved',
       serial: '4d530004',
@@ -113,9 +118,42 @@ test('Original Xbox cover search matches title terms and ignores untrusted image
       serial: 'invalid',
       cover_url: 'https://example.com/not-from-the-catalog.jpg',
     },
-  ]), { status: 200 });
+    {
+      title: 'Blinx 2: Battle of Time & Space ~ Blinx 2: Masters of Time & Space',
+      serial: '4d530065',
+      cover_url: 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/101/cover_front_thumbnail.jpg',
+    },
+    {
+      title: 'Duplicate',
+      serial: '4d530001',
+      cover_url: 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/001/cover_front_thumbnail.jpg',
+    },
+    {
+      title: 'Duplicate',
+      serial: '4d530002',
+      cover_url: 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/002/cover_front_thumbnail.jpg',
+    },
+  ];
+  globalThis.fetch = async () => {
+    requests++;
+    return requests === 1
+      ? new Response('', { status: 503 })
+      : new Response(JSON.stringify(catalog), { status: 200 });
+  };
 
   try {
+    const halo = 'https://raw.githubusercontent.com/igiteam/xbox-covers/main/titles/MS/004/cover_front_thumbnail.jpg';
+    const halo2 = 'https://raw.githubusercontent.com/igiteam/xbox-covers/main/titles/MS/100/cover_front_thumbnail.jpg';
+    assert.deepEqual(await xboxCovers.findXboxCovers('   ', 'not-a-title-id'), {});
+    assert.equal(requests, 0);
+    await assert.rejects(xboxCovers.findXboxCovers('Halo 2'), /503/);
+    assert.deepEqual(await xboxCovers.findXboxCovers(' HALO: Combat Evolved ', 'MS10010W'), { titleUrl: halo, serialUrl: halo2 });
+    assert.equal((await xboxCovers.findXboxCovers('Halo', '0x4D530004')).serialUrl, halo);
+    assert.equal((await xboxCovers.findXboxCovers('Halo', 'MS00402A')).titleUrl, undefined);
+    assert.equal((await xboxCovers.findXboxCovers('', 'MS-004')).serialUrl, halo);
+    assert.match((await xboxCovers.findXboxCovers('Blinx 2: Masters of Time & Space')).titleUrl, /MS\/101/);
+    assert.equal((await xboxCovers.findXboxCovers('Duplicate', 'MS-004')).titleUrl, undefined);
+    assert.equal((await xboxCovers.findXboxCovers('Duplicate', 'MS-004')).serialUrl, halo);
     const results = await xboxCovers.searchXboxCovers('HALO combat');
     assert.deepEqual(results.map(({ title, serial }) => ({ title, serial })), [
       { title: 'Halo: Combat Evolved', serial: '4d530004' },
@@ -125,6 +163,7 @@ test('Original Xbox cover search matches title terms and ignores untrusted image
     assert.equal((await xboxCovers.findXboxCoverBySerial('MS-004'))?.title, 'Halo: Combat Evolved');
     assert.equal(await xboxCovers.findXboxCoverBySerial('not-a-title-id'), undefined);
     assert.deepEqual(await xboxCovers.searchXboxCovers('   '), []);
+    assert.equal(requests, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }
