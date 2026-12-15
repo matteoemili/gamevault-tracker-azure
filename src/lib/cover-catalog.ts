@@ -8,11 +8,12 @@ interface CatalogCover {
   region?: string;
 }
 
-const playstationCatalogs: Record<string, string> = {
+const serialCatalogs: Record<string, string> = {
   PS1: 'metadat/Sony%20-%20PlayStation.dat',
   PS2: 'metadat/Sony%20-%20PlayStation%202.dat',
   PS3: 'dat/Sony%20-%20PlayStation%203.dat',
   PSP: 'metadat/Sony%20-%20PlayStation%20Portable.dat',
+  WII: 'dat/Nintendo%20-%20Wii.dat',
 };
 
 const catalogCache = new Map<string, Promise<Map<string, CatalogCover[]>>>();
@@ -45,7 +46,7 @@ function indexCatalog(covers: CatalogCover[]): Map<string, CatalogCover[]> {
   return index;
 }
 
-function parsePlayStationCatalog(platform: string, text: string): CatalogCover[] {
+function parseSerialCatalog(platform: string, text: string): CatalogCover[] {
   const covers: CatalogCover[] = [];
   for (const match of text.matchAll(/^game \(\s*\n([\s\S]*?)^\)/gm)) {
     const name = match[1].match(/^\s*name "([^"\n]+)"/m)?.[1];
@@ -66,11 +67,11 @@ function parseStoreCatalog(platform: string, data: unknown): CatalogCover[] {
     const { name, image, platforms, type } = entry as Record<string, unknown>;
     if (typeof name !== 'string' || typeof image !== 'string' || !isValidCoverUrl(image)
       || type !== 'game' || !Array.isArray(platforms)
-      || !platforms.includes(platform === 'PC' ? 'Windows' : 'Xbox One')) return [];
+      || !platforms.includes(platform === 'PC' ? 'Windows' : platform === 'SWITCH' ? 'Switch' : 'Xbox One')) return [];
     const hostname = new URL(image).hostname;
     if (platform === 'PC'
       ? !['shared.akamai.steamstatic.com', 'cdn.akamai.steamstatic.com', 'cdn.cloudflare.steamstatic.com'].includes(hostname)
-      : hostname !== 'store-images.s-microsoft.com') return [];
+      : hostname !== (platform === 'SWITCH' ? 'assets.nintendo.com' : 'store-images.s-microsoft.com')) return [];
     return [{ title: name, url: image }];
   });
 }
@@ -78,13 +79,14 @@ function parseStoreCatalog(platform: string, data: unknown): CatalogCover[] {
 function loadCatalog(platform: string, name: string): Promise<Map<string, CatalogCover[]>> | undefined {
   let url: string;
   let key = platform;
-  if (playstationCatalogs[platform]) {
-    url = `https://raw.githubusercontent.com/libretro/libretro-database/master/${playstationCatalogs[platform]}`;
-  } else if (platform === 'XBOXONE' || platform === 'PC') {
+  if (serialCatalogs[platform]) {
+    url = `https://raw.githubusercontent.com/libretro/libretro-database/master/${serialCatalogs[platform]}`;
+  } else if (platform === 'XBOXONE' || platform === 'PC' || platform === 'SWITCH') {
     const first = name.trim().charAt(0).toLowerCase();
     const partition = /^[a-z]$/.test(first) ? first : '_';
     key = `${platform}:${partition}`;
-    url = `https://raw.githubusercontent.com/Ephellon/game-store-catalog/main/${platform === 'PC' ? 'steam' : 'xbox-console'}/${partition}.json`;
+    const directory = platform === 'PC' ? 'steam' : platform === 'SWITCH' ? 'nintendo' : 'xbox-console';
+    url = `https://raw.githubusercontent.com/Ephellon/game-store-catalog/main/${directory}/${partition}.json`;
   } else {
     return undefined;
   }
@@ -92,7 +94,7 @@ function loadCatalog(platform: string, name: string): Promise<Map<string, Catalo
   if (!promise) {
     promise = fetch(url).then(async response => {
       if (!response.ok) throw new Error(`${platform} cover catalog request failed (${response.status}).`);
-      if (playstationCatalogs[platform]) return indexCatalog(parsePlayStationCatalog(platform, await response.text()));
+      if (serialCatalogs[platform]) return indexCatalog(parseSerialCatalog(platform, await response.text()));
       const data: unknown = await response.json();
       return indexCatalog(parseStoreCatalog(platform, data));
     }).catch(error => {
@@ -108,7 +110,7 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
   titleUrl?: string;
   serialUrl?: string;
 }> {
-  const system = platform.toUpperCase();
+  const system = platform.toUpperCase() === 'NSW' ? 'SWITCH' : platform.toUpperCase();
   if (system === 'XBOX') return findXboxCovers(name, serial);
   const title = normaliseTitle(name ?? '');
   if (!title) return {};
@@ -116,12 +118,12 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
   if (!catalogPromise) return {};
   const catalog = await catalogPromise;
   let matches = catalog.get(title) ?? [];
-  if (!matches.length && ['XBOXONE', 'PC'].includes(system) && /^[a-z]/i.test((name ?? '').trim())) {
+  if (!matches.length && ['XBOXONE', 'PC', 'SWITCH'].includes(system) && /^[a-z]/i.test((name ?? '').trim())) {
     const additionalCatalog = loadCatalog(system, '_');
     if (additionalCatalog) matches = (await additionalCatalog).get(title) ?? [];
   }
   let titleUrl: string | undefined;
-  if (playstationCatalogs[system] && matches.length) {
+  if (serialCatalogs[system] && matches.length) {
     const rank = (region?: string) => {
       const index = ['USA', 'Europe', 'World', 'Japan'].indexOf(region ?? '');
       return index === -1 ? 4 : index;

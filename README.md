@@ -38,8 +38,8 @@ choose hardware under **Import CSV** to add records from that format. Hardware
 imports create new records and may create duplicates. **Download Template** offers
 separate game and hardware formats. Game CSVs do not include hardware.
 
-Game covers use title matching for PlayStation, PS2, PS3, PSP, Xbox, Xbox One
-and PC where catalog data is available. If an inferred image is unavailable,
+Game covers use title matching for PlayStation, PS2, PS3, PSP, Xbox, Xbox One,
+Wii, Switch and PC where catalog data is available. If an inferred image is unavailable,
 the app tries the game serial (where supported), then its explicit cover URL,
 then a placeholder. Catalogs and images are fetched from third-party sources;
 the first lookup for a platform may download a catalog.

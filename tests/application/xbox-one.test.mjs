@@ -49,6 +49,17 @@ test('Xbox One is a separate default platform from the original Xbox', () => {
   assert.equal(categories.DEFAULT_CATEGORIES.find(category => category.id === 'XBOX').name, 'Xbox');
 });
 
+test('Wii and Switch are available as distinct default platform categories', () => {
+  for (const id of ['WII', 'SWITCH']) {
+    const category = categories.DEFAULT_CATEGORIES.filter(item => item.id === id);
+    assert.equal(category.length, 1);
+    assert.equal(category[0].name, types.PLATFORM_NAMES[id]);
+    assert.equal(category[0].logoUrl, types.PLATFORM_LOGOS[id]);
+  }
+  assert.deepEqual(categories.availableNintendoCategories([]).map(item => item.id), ['WII', 'SWITCH']);
+  assert.deepEqual(categories.availableNintendoCategories([{ id: 'wii' }, { id: 'nsw' }]), []);
+});
+
 test('Xbox One has exactly three unique suggestions, not saved game records', () => {
   const platformSuggestions = suggestions.PLATFORM_SUGGESTIONS.XBOXONE;
   const titles = [...platformSuggestions.topRated, ...platformSuggestions.mostCollectible];
@@ -98,6 +109,18 @@ test('game covers fall back from inference to serial to explicit URL', () => {
   assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, automatic, automatic), [automatic, custom]);
 });
 
+test('Wii serials use region-specific covers before explicit URLs', () => {
+  const custom = 'https://example.com/cover.jpg';
+  const inferred = 'https://example.com/inferred.jpg';
+  const serial = 'https://art.gametdb.com/wii/cover/EN/RMCP01.png';
+  assert.equal(covers.buildCoverUrl('WII', 'rmcp01'), serial);
+  assert.equal(covers.buildCoverUrl('wii', 'RMCE01'), 'https://art.gametdb.com/wii/cover/US/RMCE01.png');
+  assert.equal(covers.buildCoverUrl('WII', 'invalid'), null);
+  assert.equal(covers.buildCoverUrl('WII', 'RMCX01'), null);
+  assert.deepEqual(covers.coverCandidates('WII', 'RMCP01', custom, inferred), [inferred, serial, custom]);
+  assert.deepEqual(covers.coverCandidates('SWITCH', '0100000000000000', custom), [custom]);
+});
+
 test('catalog inference resolves console and store titles with cached requests', async () => {
   const originalFetch = globalThis.fetch;
   const requests = new Map();
@@ -107,11 +130,20 @@ test('catalog inference resolves console and store titles with cached requests',
     `game (\n name "Example Game 2 (USA)"\n serial "SLUS-00003"\n)\n`;
   globalThis.fetch = async url => {
     requests.set(url, (requests.get(url) ?? 0) + 1);
+    if (url.includes('Nintendo%20-%20Wii.dat')) return new Response(
+      'game (\n name "Example Game (Europe)"\n serial "RMCP01"\n)\n' +
+      'game (\n name "Example Game (USA)"\n serial "RMCE01"\n)\n',
+    );
     if (url.includes('libretro-database')) return new Response(dat);
+    if (url.includes('/nintendo/d.json')) return Response.json([
+      { name: 'Duplicate', type: 'game', image: 'https://assets.nintendo.com/one.jpg', platforms: ['Switch'] },
+      { name: 'Duplicate', type: 'game', image: 'https://assets.nintendo.com/two.jpg', platforms: ['Switch'] },
+    ]);
     return Response.json([
       { name: 'Example Game', type: 'game', image: url.includes('steam/')
         ? 'https://shared.akamai.steamstatic.com/cover.jpg'
-        : 'https://store-images.s-microsoft.com/cover.jpg', platforms: ['Windows', 'Xbox One'] },
+        : url.includes('nintendo/') ? 'https://assets.nintendo.com/cover.jpg'
+        : 'https://store-images.s-microsoft.com/cover.jpg', platforms: ['Windows', 'Xbox One', 'Switch'] },
       { name: 'Example Game 2', type: 'game', image: 'https://example.com/other.jpg', platforms: ['Windows', 'Xbox One'] },
     ]);
   };
@@ -129,6 +161,13 @@ test('catalog inference resolves console and store titles with cached requests',
       'https://store-images.s-microsoft.com/cover.jpg');
     assert.equal((await coverCatalog.findCatalogCovers('PC', 'Example Game')).titleUrl,
       'https://shared.akamai.steamstatic.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('WII', 'Example Game')).titleUrl,
+      'https://art.gametdb.com/wii/cover/US/RMCE01.png');
+    assert.equal((await coverCatalog.findCatalogCovers('SWITCH', 'Example Game')).titleUrl,
+      'https://assets.nintendo.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('NSW', 'Example Game')).titleUrl,
+      'https://assets.nintendo.com/cover.jpg');
+    assert.equal((await coverCatalog.findCatalogCovers('SWITCH', 'Duplicate')).titleUrl, undefined);
     assert.deepEqual(await coverCatalog.findCatalogCovers('OTHER', 'Example Game'), {});
     assert.ok([...requests.values()].every(count => count === 1));
   } finally {
