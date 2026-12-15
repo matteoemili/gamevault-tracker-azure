@@ -48,6 +48,7 @@ export function GameDetailModal({ game, onClose, categories }: GameDetailModalPr
           <div className="sm:w-56 flex-shrink-0 bg-muted/40 flex items-center justify-center p-6">
             <CoverImage
               platform={game.platform}
+              name={game.name}
               serial={game.serial}
               coverUrl={game.coverUrl}
               alt={`${game.name} cover`}

@@ -44,19 +44,6 @@ function normaliseTitle(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-export async function searchXboxCovers(query: string): Promise<XboxCover[]> {
-  const terms = normaliseTitle(query).split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return [];
-
-  const catalog = await loadCatalog();
-  return catalog
-    .filter(cover => {
-      const title = normaliseTitle(cover.title);
-      return terms.every(term => title.includes(term));
-    })
-    .slice(0, 12);
-}
-
 function titleIdFromSerial(serial: string): string | undefined {
   const normalized = serial.trim().replace(/^0x/i, '').toUpperCase();
   if (/^[A-F0-9]{8}$/.test(normalized)) return normalized.toLowerCase();
@@ -71,10 +58,21 @@ function titleIdFromSerial(serial: string): string | undefined {
   return `${publisherId}${gameId}`;
 }
 
-export async function findXboxCoverBySerial(serial: string): Promise<XboxCover | undefined> {
-  const titleId = titleIdFromSerial(serial);
-  if (!titleId) return undefined;
+export async function findXboxCovers(name?: string, serial?: string): Promise<{
+  titleUrl?: string;
+  serialUrl?: string;
+}> {
+  const title = normaliseTitle(name ?? '');
+  const titleId = serial ? titleIdFromSerial(serial) : undefined;
+  if (!title && !titleId) return {};
 
   const catalog = await loadCatalog();
-  return catalog.find(cover => cover.serial.toLowerCase() === titleId);
+  const titleMatches = title
+    ? catalog.filter(cover => cover.title.split('~').some(variant => normaliseTitle(variant) === title))
+    : [];
+  const titleUrls = new Set(titleMatches.map(cover => cover.cover_url));
+  return {
+    titleUrl: titleUrls.size === 1 ? titleMatches[0].cover_url : undefined,
+    serialUrl: titleId ? catalog.find(cover => cover.serial.toLowerCase() === titleId)?.cover_url : undefined,
+  };
 }

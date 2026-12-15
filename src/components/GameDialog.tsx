@@ -9,9 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Game, Platform } from '@/lib/types';
-import type { XboxCover } from '@/lib/xbox-covers';
+import { findXboxCovers } from '@/lib/xbox-covers';
 import { PlatformCategory } from './CategoryDialog';
-import { XboxCoverSearch } from './XboxCoverSearch';
 import { Calendar as CalendarIcon } from '@phosphor-icons/react';
 import { format, parseISO } from 'date-fns';
 
@@ -68,6 +67,17 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
     setFormData(prev => (prev.platform ? prev : { ...prev, platform: defaultPlatform }));
   }, [open, defaultPlatform]);
 
+  useEffect(() => {
+    if (!open || formData.platform?.toUpperCase() !== 'XBOX' || !formData.name?.trim()) return;
+
+    const timer = window.setTimeout(() => {
+      void findXboxCovers(formData.name).catch(error => {
+        console.error('Could not search Original Xbox covers.', error);
+      });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [open, formData.platform, formData.name]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -112,10 +122,6 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
       ...prev,
       acquisitionDate: date ? format(date, 'yyyy-MM-dd') : undefined
     }));
-  };
-
-  const handleXboxCoverSelect = (cover: XboxCover) => {
-    setFormData(prev => ({ ...prev, coverUrl: cover.cover_url }));
   };
 
   return (
@@ -188,17 +194,11 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
               placeholder="https://example.com/cover.jpg"
             />
             <p className="text-xs text-muted-foreground">
-              Optional fallback if no serial-based cover is available.
+              {formData.platform?.toUpperCase() === 'XBOX'
+                ? 'Optional fallback if no title or serial-based cover is available.'
+                : 'Optional fallback if no serial-based cover is available.'}
             </p>
           </div>
-
-          {formData.platform?.toUpperCase() === 'XBOX' && (
-            <XboxCoverSearch
-              key={`${game?.id ?? 'new-game'}-${open}`}
-              initialQuery={formData.name || ''}
-              onSelect={handleXboxCoverSelect}
-            />
-          )}
 
           <div className="flex items-center gap-2">
             <Switch

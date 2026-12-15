@@ -80,6 +80,7 @@ function MinimalCard({ game, onEdit, onDelete, platformName, category, statusCla
         {/* Cover thumbnail — click to open the read-only detail modal */}
         <CoverImage
           platform={game.platform}
+          name={game.name}
           serial={game.serial}
           coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
@@ -141,6 +142,7 @@ function NeonCard({ game, onEdit, onDelete, platformName, statusClass, onCoverCl
         {/* Cover thumbnail — click to open the read-only detail modal */}
         <CoverImage
           platform={game.platform}
+          name={game.name}
           serial={game.serial}
           coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
@@ -200,6 +202,7 @@ function RetroCard({ game, onEdit, onDelete, platformName, category, statusClass
         {/* Cover thumbnail — retro border + click to open detail modal */}
         <CoverImage
           platform={game.platform}
+          name={game.name}
           serial={game.serial}
           coverUrl={game.coverUrl}
           alt={`${game.name} cover`}
@@ -276,6 +279,7 @@ function CompactCard({ game, onEdit, onDelete, platformName, category, statusCla
         {/* Cover thumbnail — click to open the read-only detail modal */}
         <CoverImage
           platform={game.platform}
+          name={game.name}
           serial={game.serial}
           coverUrl={game.coverUrl}
           alt={`${game.name} cover`}

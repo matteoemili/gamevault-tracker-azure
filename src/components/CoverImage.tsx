@@ -1,10 +1,12 @@
 import { useEffect, useState, CSSProperties } from 'react';
 import { coverCandidates } from '@/lib/covers';
-import { findXboxCoverBySerial } from '@/lib/xbox-covers';
+import { findXboxCovers } from '@/lib/xbox-covers';
 import placeholderSrc from '@/assets/cover-placeholder.svg';
 
 interface CoverImageProps {
   platform: string;
+  /** Game title used for Original Xbox cover lookup. */
+  name?: string;
   /** Optional serial or platform-specific lookup ID used to resolve the cover URL. */
   serial?: string;
   coverUrl?: string;
@@ -18,38 +20,40 @@ interface CoverImageProps {
 }
 
 /**
- * Displays the serial-based cover, falling back to a custom URL and then a
- * neutral placeholder.
+ * Displays the title-based Xbox cover, then the serial-based cover, a custom
+ * URL, and finally a neutral placeholder.
  *
  * Cover images use <img> requests to avoid CORS preflights. Original Xbox
  * Title IDs are resolved through a cached catalog lookup.
  */
-export function CoverImage({ platform, serial, coverUrl, alt, className, style, onClick }: CoverImageProps) {
-  const [resolvedXboxCover, setResolvedXboxCover] = useState<{ serial: string; url?: string } | null>(null);
+export function CoverImage({ platform, name, serial, coverUrl, alt, className, style, onClick }: CoverImageProps) {
+  const [resolvedXboxCover, setResolvedXboxCover] = useState<{
+    name?: string; serial?: string; titleUrl?: string; serialUrl?: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
     setResolvedXboxCover(null);
 
-    if (platform.toUpperCase() !== 'XBOX' || !serial) {
+    if (platform.toUpperCase() !== 'XBOX' || (!name && !serial)) {
       return () => { active = false; };
     }
 
-    void findXboxCoverBySerial(serial)
-      .then(cover => {
-        if (active) setResolvedXboxCover({ serial, url: cover?.cover_url });
+    void findXboxCovers(name, serial)
+      .then(covers => {
+        if (active) setResolvedXboxCover({ name, serial, ...covers });
       })
       .catch(error => {
-        if (active) console.error('Could not resolve Original Xbox cover by Title ID.', error);
+        if (active) console.error('Could not resolve Original Xbox cover.', error);
       });
 
     return () => { active = false; };
-  }, [platform, serial]);
+  }, [platform, name, serial]);
 
-  const resolvedXboxCoverUrl = resolvedXboxCover && resolvedXboxCover.serial === serial
-    ? resolvedXboxCover.url
-    : undefined;
-  const candidates = coverCandidates(platform, serial, coverUrl, resolvedXboxCoverUrl);
+  const resolved = platform.toUpperCase() === 'XBOX'
+    && resolvedXboxCover?.name === name && resolvedXboxCover?.serial === serial
+    ? resolvedXboxCover : null;
+  const candidates = coverCandidates(platform, serial, coverUrl, resolved?.serialUrl, resolved?.titleUrl);
   return (
     <CoverImageWithFallback
       key={JSON.stringify(candidates)}
