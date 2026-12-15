@@ -30,7 +30,13 @@ function loadCatalog(): Promise<XboxCover[]> {
       })
       .then(data => {
         if (!Array.isArray(data)) throw new Error('Xbox cover catalog has an invalid format.');
-        return data.filter(isXboxCover);
+        return data.filter(isXboxCover).map(cover => ({
+          ...cover,
+          cover_url: cover.cover_url.replace(
+            COVER_URL_PREFIX,
+            'https://raw.githubusercontent.com/igiteam/xbox-covers/main/',
+          ),
+        }));
       })
       .catch(error => {
         catalogPromise = undefined;

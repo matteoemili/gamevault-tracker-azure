@@ -81,17 +81,17 @@ test('Xbox One uses placeholder covers without affecting supported serial lookup
     'https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/SCES-00001.jpg');
 });
 
-test('Xbox covers try title, serial, then custom URL; other platforms keep serial first', () => {
+test('Xbox covers try title then serial; custom URLs override serial covers elsewhere', () => {
   const automatic = covers.buildCoverUrl('PS1', 'sces00001');
   const custom = 'https://example.com/cover.jpg';
   const xboxAutomatic = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/004/cover_front_thumbnail.jpg';
   const xboxTitle = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/100/cover_front_thumbnail.jpg';
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [automatic, custom]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [custom, automatic]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001'), [automatic]);
   assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic), [xboxAutomatic, custom]);
   assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic, xboxTitle), [xboxTitle, xboxAutomatic, custom]);
   assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic, xboxAutomatic), [xboxAutomatic, custom]);
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, xboxAutomatic, xboxTitle), [automatic, custom]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, xboxAutomatic, xboxTitle), [custom, automatic]);
   assert.deepEqual(covers.coverCandidates('XBOX', '4d530004', undefined, xboxAutomatic), [xboxAutomatic]);
   assert.deepEqual(covers.coverCandidates('PC', undefined, custom), [custom]);
   assert.deepEqual(covers.coverCandidates('PC'), []);
@@ -142,8 +142,8 @@ test('Xbox cover lookup matches complete titles, handles aliases and falls back 
   };
 
   try {
-    const halo = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/004/cover_front_thumbnail.jpg';
-    const halo2 = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/100/cover_front_thumbnail.jpg';
+    const halo = 'https://raw.githubusercontent.com/igiteam/xbox-covers/main/titles/MS/004/cover_front_thumbnail.jpg';
+    const halo2 = 'https://raw.githubusercontent.com/igiteam/xbox-covers/main/titles/MS/100/cover_front_thumbnail.jpg';
     assert.deepEqual(await xboxCovers.findXboxCovers('   ', 'not-a-title-id'), {});
     assert.equal(requests, 0);
     await assert.rejects(xboxCovers.findXboxCovers('Halo 2'), /503/);
