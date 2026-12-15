@@ -82,16 +82,15 @@ export function coverCandidates(
   platform: string,
   serial?: string,
   customUrl?: string,
-  resolvedXboxCoverUrl?: string,
-  resolvedXboxTitleUrl?: string,
+  inferredUrl?: string,
+  resolvedSerialUrl?: string,
 ): string[] {
   const custom = customUrl?.trim();
-  const automatic = (serial ? buildCoverUrl(platform, serial) : null)
-    ?? (platform.toUpperCase() === 'XBOX' ? resolvedXboxCoverUrl ?? null : null);
-  const titleCover = platform.toUpperCase() === 'XBOX' ? resolvedXboxTitleUrl : null;
-  const customCover = custom && isValidCoverUrl(custom) ? custom : null;
-  const candidates = platform.toUpperCase() === 'XBOX'
-    ? [titleCover, automatic, customCover]
-    : [customCover, automatic];
-  return [...new Set(candidates.filter((url): url is string => !!url))];
+  const automatic = resolvedSerialUrl ?? (serial ? buildCoverUrl(platform, serial) : null);
+  return [...new Set([
+    inferredUrl && isValidCoverUrl(inferredUrl) ? inferredUrl : null,
+    automatic && isValidCoverUrl(automatic) ? automatic : null,
+    custom && isValidCoverUrl(custom) ? custom : null,
+  ]
+    .filter((url): url is string => !!url))];
 }
