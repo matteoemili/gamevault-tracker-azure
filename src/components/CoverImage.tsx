@@ -1,10 +1,11 @@
-import { useState, CSSProperties } from 'react';
+import { useEffect, useState, CSSProperties } from 'react';
 import { coverCandidates } from '@/lib/covers';
+import { findXboxCoverBySerial } from '@/lib/xbox-covers';
 import placeholderSrc from '@/assets/cover-placeholder.svg';
 
 interface CoverImageProps {
   platform: string;
-  /** Optional serial number used to resolve the cover URL. */
+  /** Optional serial or platform-specific lookup ID used to resolve the cover URL. */
   serial?: string;
   coverUrl?: string;
   /** Accessible alt text for the image. */
@@ -17,15 +18,38 @@ interface CoverImageProps {
 }
 
 /**
- * Displays a custom cover, falling back to the serial-based cover and then
- * a neutral placeholder.
+ * Displays the serial-based cover, falling back to a custom URL and then a
+ * neutral placeholder.
  *
- * The browser handles caching via normal HTTP semantics — no extra fetch logic
- * is required here.  The <img> element is used (not a <fetch> call) so that
- * requests to third-party image repos don't trigger CORS preflight issues.
+ * Cover images use <img> requests to avoid CORS preflights. Original Xbox
+ * Title IDs are resolved through a cached catalog lookup.
  */
 export function CoverImage({ platform, serial, coverUrl, alt, className, style, onClick }: CoverImageProps) {
-  const candidates = coverCandidates(platform, serial, coverUrl);
+  const [resolvedXboxCover, setResolvedXboxCover] = useState<{ serial: string; url?: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setResolvedXboxCover(null);
+
+    if (platform.toUpperCase() !== 'XBOX' || !serial) {
+      return () => { active = false; };
+    }
+
+    void findXboxCoverBySerial(serial)
+      .then(cover => {
+        if (active) setResolvedXboxCover({ serial, url: cover?.cover_url });
+      })
+      .catch(error => {
+        if (active) console.error('Could not resolve Original Xbox cover by Title ID.', error);
+      });
+
+    return () => { active = false; };
+  }, [platform, serial]);
+
+  const resolvedXboxCoverUrl = resolvedXboxCover && resolvedXboxCover.serial === serial
+    ? resolvedXboxCover.url
+    : undefined;
+  const candidates = coverCandidates(platform, serial, coverUrl, resolvedXboxCoverUrl);
   return (
     <CoverImageWithFallback
       key={JSON.stringify(candidates)}
