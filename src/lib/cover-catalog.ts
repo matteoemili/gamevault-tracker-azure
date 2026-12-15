@@ -98,7 +98,7 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
   const catalogPromise = loadCatalog(system, name ?? '');
   if (!catalogPromise) return {};
   const catalog = await catalogPromise;
-  const findMatches = (entries: CatalogCover[]) => entries.filter(cover => cover.title.split('~').some(variant =>
+  const findMatches = (entries: CatalogCover[]) => entries.filter(cover => [cover.title, ...cover.title.split('~')].some(variant =>
     normaliseTitle(titleWithoutRegion(variant)) === title || normaliseTitle(variant) === title));
   let matches = findMatches(catalog);
   if (!matches.length && ['XBOXONE', 'PC'].includes(system) && /^[a-z]/i.test((name ?? '').trim())) {

@@ -54,3 +54,26 @@ test('checks and caches the non-alphabetic store shard after a title miss', asyn
     globalThis.fetch = originalFetch;
   }
 });
+
+test('matches complete titles containing tildes as well as aliases', async () => {
+  const originalFetch = globalThis.fetch;
+  const image = 'https://shared.akamai.steamstatic.com/qualia.jpg';
+  globalThis.fetch = async () => Response.json([{
+    name: 'QUALIA ~The Path of Promise~', type: 'game',
+    image, platforms: ['Windows'],
+  }, {
+    name: 'Quest One ~ Quest Two', type: 'game',
+    image: 'https://shared.akamai.steamstatic.com/quest.jpg', platforms: ['Windows'],
+  }]);
+  try {
+    assert.equal((await catalog.findCatalogCovers('PC', 'QUALIA ~The Path of Promise~')).titleUrl, image);
+    assert.equal((await catalog.findCatalogCovers('PC', 'QUALIA')).titleUrl, image);
+    assert.equal((await catalog.findCatalogCovers('PC', 'Quest One')).titleUrl,
+      'https://shared.akamai.steamstatic.com/quest.jpg');
+    assert.equal((await catalog.findCatalogCovers('PC', 'Quest Two')).titleUrl,
+      'https://shared.akamai.steamstatic.com/quest.jpg');
+    assert.equal((await catalog.findCatalogCovers('PC', 'Quest')).titleUrl, undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
