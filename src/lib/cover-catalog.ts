@@ -15,7 +15,7 @@ const playstationCatalogs: Record<string, string> = {
   PSP: 'metadat/Sony%20-%20PlayStation%20Portable.dat',
 };
 
-const catalogCache = new Map<string, Promise<CatalogCover[]>>();
+const catalogCache = new Map<string, Promise<Map<string, CatalogCover[]>>>();
 
 function normaliseTitle(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -26,6 +26,23 @@ function titleWithoutRegion(value: string): string {
   let title = value;
   while (suffix.test(title)) title = title.replace(suffix, '');
   return title;
+}
+
+function indexCatalog(covers: CatalogCover[]): Map<string, CatalogCover[]> {
+  const index = new Map<string, CatalogCover[]>();
+  for (const cover of covers) {
+    const keys = new Set([cover.title, ...cover.title.split('~')].flatMap(variant => [
+      normaliseTitle(variant),
+      normaliseTitle(titleWithoutRegion(variant)),
+    ]));
+    for (const key of keys) {
+      if (!key) continue;
+      const matches = index.get(key);
+      if (matches) matches.push(cover);
+      else index.set(key, [cover]);
+    }
+  }
+  return index;
 }
 
 function parsePlayStationCatalog(platform: string, text: string): CatalogCover[] {
@@ -58,7 +75,7 @@ function parseStoreCatalog(platform: string, data: unknown): CatalogCover[] {
   });
 }
 
-function loadCatalog(platform: string, name: string): Promise<CatalogCover[]> | undefined {
+function loadCatalog(platform: string, name: string): Promise<Map<string, CatalogCover[]>> | undefined {
   let url: string;
   let key = platform;
   if (playstationCatalogs[platform]) {
@@ -75,9 +92,9 @@ function loadCatalog(platform: string, name: string): Promise<CatalogCover[]> | 
   if (!promise) {
     promise = fetch(url).then(async response => {
       if (!response.ok) throw new Error(`${platform} cover catalog request failed (${response.status}).`);
-      if (playstationCatalogs[platform]) return parsePlayStationCatalog(platform, await response.text());
+      if (playstationCatalogs[platform]) return indexCatalog(parsePlayStationCatalog(platform, await response.text()));
       const data: unknown = await response.json();
-      return parseStoreCatalog(platform, data);
+      return indexCatalog(parseStoreCatalog(platform, data));
     }).catch(error => {
       catalogCache.delete(key);
       throw error;
@@ -98,12 +115,10 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
   const catalogPromise = loadCatalog(system, name ?? '');
   if (!catalogPromise) return {};
   const catalog = await catalogPromise;
-  const findMatches = (entries: CatalogCover[]) => entries.filter(cover => [cover.title, ...cover.title.split('~')].some(variant =>
-    normaliseTitle(titleWithoutRegion(variant)) === title || normaliseTitle(variant) === title));
-  let matches = findMatches(catalog);
+  let matches = catalog.get(title) ?? [];
   if (!matches.length && ['XBOXONE', 'PC'].includes(system) && /^[a-z]/i.test((name ?? '').trim())) {
     const additionalCatalog = loadCatalog(system, '_');
-    if (additionalCatalog) matches = findMatches(await additionalCatalog);
+    if (additionalCatalog) matches = (await additionalCatalog).get(title) ?? [];
   }
   let titleUrl: string | undefined;
   if (playstationCatalogs[system] && matches.length) {
@@ -112,7 +127,7 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
       return index === -1 ? 4 : index;
     };
     const disc = (value: string) => Number(value.match(/\(Disc (\d+)/i)?.[1] ?? 1);
-    matches.sort((a, b) => rank(a.region) - rank(b.region) || disc(a.title) - disc(b.title)
+    matches = [...matches].sort((a, b) => rank(a.region) - rank(b.region) || disc(a.title) - disc(b.title)
       || (a.serial ?? '').localeCompare(b.serial ?? ''));
     titleUrl = matches[0].url;
   } else {

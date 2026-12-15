@@ -77,3 +77,29 @@ test('matches complete titles containing tildes as well as aliases', async () =>
     globalThis.fetch = originalFetch;
   }
 });
+
+test('indexed lookups preserve aliases, duplicate matches and regional preference', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async url => {
+    requests.push(url);
+    if (url.includes('libretro-database')) return new Response(
+      'game (\n name "Shared Title ~ Alternate Title (Europe)"\n serial "ULES-00001"\n)\n' +
+      'game (\n name "Shared Title ~ Alternate Title (USA)"\n serial "ULUS-00002"\n)\n',
+    );
+    return Response.json([
+      { name: 'Both Names ~ Shared', type: 'game', image: 'https://shared.akamai.steamstatic.com/one.jpg', platforms: ['Windows'] },
+      { name: 'Both Names ~ Shared', type: 'game', image: 'https://shared.akamai.steamstatic.com/two.jpg', platforms: ['Windows'] },
+    ]);
+  };
+  try {
+    const expected = 'https://raw.githubusercontent.com/Andiweli/HexFlow-Covers/main/Covers/PSP/ULUS00002.png';
+    assert.equal((await catalog.findCatalogCovers('PSP', 'Shared Title')).titleUrl, expected);
+    assert.equal((await catalog.findCatalogCovers('PSP', 'Alternate Title')).titleUrl, expected);
+    assert.equal((await catalog.findCatalogCovers('PC', 'Both Names')).titleUrl, undefined);
+    assert.equal((await catalog.findCatalogCovers('PC', 'Both Names')).titleUrl, undefined);
+    assert.equal(requests.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
