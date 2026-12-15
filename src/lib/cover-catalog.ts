@@ -22,9 +22,10 @@ function normaliseTitle(value: string): string {
 }
 
 function titleWithoutRegion(value: string): string {
-  return value
-    .replace(/\s*\(Disc \d+(?: of \d+)?\)\s*$/i, '')
-    .replace(/\s*\((?:USA|Europe|Japan|Asia|Australia|World|Korea|Canada|France|Germany|Italy|Spain|UK)\)\s*$/i, '');
+  const suffix = /\s*\((?:USA|Europe|Japan|Asia|Australia|World|Korea|Canada|France|Germany|Italy|Spain|UK|Disc \d+(?: of \d+)?|(?:En|Fr|De|Es|It|Ja|Ko|Nl|Pt|Ru|Sv|No|Da|Fi|Zh)(?:,(?:En|Fr|De|Es|It|Ja|Ko|Nl|Pt|Ru|Sv|No|Da|Fi|Zh))*|Rev(?:ision)?\s*[A-Z0-9.]+|Version\s*[A-Z0-9.]+)\)\s*$/i;
+  let title = value;
+  while (suffix.test(title)) title = title.replace(suffix, '');
+  return title;
 }
 
 function parsePlayStationCatalog(platform: string, text: string): CatalogCover[] {
@@ -97,8 +98,13 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
   const catalogPromise = loadCatalog(system, name ?? '');
   if (!catalogPromise) return {};
   const catalog = await catalogPromise;
-  const matches = title ? catalog.filter(cover => cover.title.split('~').some(variant =>
-    normaliseTitle(titleWithoutRegion(variant)) === title || normaliseTitle(variant) === title)) : [];
+  const findMatches = (entries: CatalogCover[]) => entries.filter(cover => cover.title.split('~').some(variant =>
+    normaliseTitle(titleWithoutRegion(variant)) === title || normaliseTitle(variant) === title));
+  let matches = findMatches(catalog);
+  if (!matches.length && ['XBOXONE', 'PC'].includes(system) && /^[a-z]/i.test((name ?? '').trim())) {
+    const additionalCatalog = loadCatalog(system, '_');
+    if (additionalCatalog) matches = findMatches(await additionalCatalog);
+  }
   let titleUrl: string | undefined;
   if (playstationCatalogs[system] && matches.length) {
     const rank = (region?: string) => {

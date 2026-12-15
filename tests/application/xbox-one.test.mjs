@@ -146,7 +146,7 @@ test('failed catalog requests can be retried', async () => {
   try {
     await assert.rejects(coverCatalog.findCatalogCovers('XBOXONE', 'Retry'), /503/);
     assert.deepEqual(await coverCatalog.findCatalogCovers('XBOXONE', 'Retry'), { titleUrl: undefined });
-    assert.equal(requests, 2);
+    assert.equal(requests, 3);
   } finally {
     globalThis.fetch = originalFetch;
   }
