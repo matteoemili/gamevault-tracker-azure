@@ -44,6 +44,19 @@ function normaliseTitle(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+export async function searchXboxCovers(query: string): Promise<XboxCover[]> {
+  const terms = normaliseTitle(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return [];
+
+  const catalog = await loadCatalog();
+  return catalog
+    .filter(cover => {
+      const title = normaliseTitle(cover.title);
+      return terms.every(term => title.includes(term));
+    })
+    .slice(0, 12);
+}
+
 function titleIdFromSerial(serial: string): string | undefined {
   const normalized = serial.trim().replace(/^0x/i, '').toUpperCase();
   if (/^[A-F0-9]{8}$/.test(normalized)) return normalized.toLowerCase();
@@ -75,4 +88,12 @@ export async function findXboxCovers(name?: string, serial?: string): Promise<{
     titleUrl: titleUrls.size === 1 ? titleMatches[0].cover_url : undefined,
     serialUrl: titleId ? catalog.find(cover => cover.serial.toLowerCase() === titleId)?.cover_url : undefined,
   };
+}
+
+export async function findXboxCoverBySerial(serial: string): Promise<XboxCover | undefined> {
+  const titleId = titleIdFromSerial(serial);
+  if (!titleId) return undefined;
+
+  const catalog = await loadCatalog();
+  return catalog.find(cover => cover.serial.toLowerCase() === titleId);
 }

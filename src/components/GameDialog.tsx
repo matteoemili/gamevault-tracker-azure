@@ -10,7 +10,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Game, Platform } from '@/lib/types';
 import { findXboxCovers } from '@/lib/xbox-covers';
+import type { XboxCover } from '@/lib/xbox-covers';
 import { PlatformCategory } from './CategoryDialog';
+import { XboxCoverSearch } from './XboxCoverSearch';
 import { Calendar as CalendarIcon } from '@phosphor-icons/react';
 import { format, parseISO } from 'date-fns';
 
@@ -124,6 +126,10 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
     }));
   };
 
+  const handleXboxCoverSelect = (cover: XboxCover) => {
+    setFormData(prev => ({ ...prev, coverUrl: cover.cover_url }));
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -199,6 +205,14 @@ export function GameDialog({ open, onOpenChange, onSave, game, categories, initi
                 : 'Optional fallback if no serial-based cover is available.'}
             </p>
           </div>
+
+          {formData.platform?.toUpperCase() === 'XBOX' && (
+            <XboxCoverSearch
+              key={`${game?.id ?? 'new-game'}-${open}`}
+              initialQuery={formData.name || ''}
+              onSelect={handleXboxCoverSelect}
+            />
+          )}
 
           <div className="flex items-center gap-2">
             <Switch

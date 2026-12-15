@@ -154,6 +154,15 @@ test('Xbox cover lookup matches complete titles, handles aliases and falls back 
     assert.match((await xboxCovers.findXboxCovers('Blinx 2: Masters of Time & Space')).titleUrl, /MS\/101/);
     assert.equal((await xboxCovers.findXboxCovers('Duplicate', 'MS-004')).titleUrl, undefined);
     assert.equal((await xboxCovers.findXboxCovers('Duplicate', 'MS-004')).serialUrl, halo);
+    const results = await xboxCovers.searchXboxCovers('HALO combat');
+    assert.deepEqual(results.map(({ title, serial }) => ({ title, serial })), [
+      { title: 'Halo: Combat Evolved', serial: '4d530004' },
+    ]);
+    assert.equal((await xboxCovers.findXboxCoverBySerial('0x4D530004'))?.title, 'Halo: Combat Evolved');
+    assert.equal((await xboxCovers.findXboxCoverBySerial('MS00402A'))?.title, 'Halo: Combat Evolved');
+    assert.equal((await xboxCovers.findXboxCoverBySerial('MS-004'))?.title, 'Halo: Combat Evolved');
+    assert.equal(await xboxCovers.findXboxCoverBySerial('not-a-title-id'), undefined);
+    assert.deepEqual(await xboxCovers.searchXboxCovers('   '), []);
     assert.equal(requests, 2);
   } finally {
     globalThis.fetch = originalFetch;
