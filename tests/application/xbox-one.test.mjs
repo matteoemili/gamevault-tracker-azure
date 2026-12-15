@@ -11,6 +11,7 @@ let types;
 let suggestions;
 let csv;
 let covers;
+let xboxCovers;
 let Calendar;
 
 before(async () => {
@@ -22,12 +23,13 @@ before(async () => {
     },
     server: { middlewareMode: true },
   });
-  [categories, types, suggestions, csv, covers, { Calendar }] = await Promise.all([
+  [categories, types, suggestions, csv, covers, xboxCovers, { Calendar }] = await Promise.all([
     server.ssrLoadModule('/src/lib/categories.ts'),
     server.ssrLoadModule('/src/lib/types.ts'),
     server.ssrLoadModule('/src/lib/platform-suggestions.ts'),
     server.ssrLoadModule('/src/lib/csv.ts'),
     server.ssrLoadModule('/src/lib/covers.ts'),
+    server.ssrLoadModule('/src/lib/xbox-covers.ts'),
     server.ssrLoadModule('/src/components/ui/calendar.tsx'),
   ]);
 });
@@ -79,15 +81,53 @@ test('Xbox One uses placeholder covers without affecting supported serial lookup
     'https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/SCES-00001.jpg');
 });
 
-test('custom covers take precedence and preserve automatic and placeholder fallbacks', () => {
+test('serial-based covers take precedence over custom URLs, which remain fallbacks', () => {
   const automatic = covers.buildCoverUrl('PS1', 'sces00001');
   const custom = 'https://example.com/cover.jpg';
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [custom, automatic]);
+  const xboxAutomatic = 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/004/cover_front_thumbnail.jpg';
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [automatic, custom]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001'), [automatic]);
+  assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, xboxAutomatic), [xboxAutomatic, custom]);
+  assert.deepEqual(covers.coverCandidates('XBOX', '4d530004', undefined, xboxAutomatic), [xboxAutomatic]);
   assert.deepEqual(covers.coverCandidates('PC', undefined, custom), [custom]);
   assert.deepEqual(covers.coverCandidates('PC'), []);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', automatic), [automatic]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', 'javascript:alert(1)'), [automatic]);
+});
+
+test('Original Xbox cover search matches title terms and ignores untrusted image URLs', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([
+    {
+      title: 'Halo: Combat Evolved',
+      serial: '4d530004',
+      cover_url: 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/004/cover_front_thumbnail.jpg',
+    },
+    {
+      title: 'Halo 2',
+      serial: '4d530064',
+      cover_url: 'https://raw.githubusercontent.com/igiteam/xbox-covers/master/titles/MS/100/cover_front_thumbnail.jpg',
+    },
+    {
+      title: 'Halo: Combat Evolved',
+      serial: 'invalid',
+      cover_url: 'https://example.com/not-from-the-catalog.jpg',
+    },
+  ]), { status: 200 });
+
+  try {
+    const results = await xboxCovers.searchXboxCovers('HALO combat');
+    assert.deepEqual(results.map(({ title, serial }) => ({ title, serial })), [
+      { title: 'Halo: Combat Evolved', serial: '4d530004' },
+    ]);
+    assert.equal((await xboxCovers.findXboxCoverBySerial('0x4D530004'))?.title, 'Halo: Combat Evolved');
+    assert.equal((await xboxCovers.findXboxCoverBySerial('MS00402A'))?.title, 'Halo: Combat Evolved');
+    assert.equal((await xboxCovers.findXboxCoverBySerial('MS-004'))?.title, 'Halo: Combat Evolved');
+    assert.equal(await xboxCovers.findXboxCoverBySerial('not-a-title-id'), undefined);
+    assert.deepEqual(await xboxCovers.searchXboxCovers('   '), []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('hardware CSV exports all details and escapes special characters', () => {

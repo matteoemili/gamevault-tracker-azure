@@ -78,9 +78,15 @@ export function isValidCoverUrl(value: string): boolean {
   }
 }
 
-export function coverCandidates(platform: string, serial?: string, customUrl?: string): string[] {
+export function coverCandidates(
+  platform: string,
+  serial?: string,
+  customUrl?: string,
+  resolvedXboxCoverUrl?: string,
+): string[] {
   const custom = customUrl?.trim();
-  const automatic = serial ? buildCoverUrl(platform, serial) : null;
-  return [...new Set([custom && isValidCoverUrl(custom) ? custom : null, automatic]
+  const automatic = (serial ? buildCoverUrl(platform, serial) : null)
+    ?? (platform.toUpperCase() === 'XBOX' ? resolvedXboxCoverUrl ?? null : null);
+  return [...new Set([automatic, custom && isValidCoverUrl(custom) ? custom : null]
     .filter((url): url is string => !!url))];
 }

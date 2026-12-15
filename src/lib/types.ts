@@ -7,8 +7,7 @@ export interface Game {
   id: string;
   name: string;
   platform: Platform;
-  /** Optional platform-specific product serial (e.g. SCES-00001 for PS1).
-   *  Used to resolve box-art from PSXDataCenter-style cover repositories. */
+  /** Optional platform-specific cover lookup ID (e.g. SCES-00001 for PS1 or a Title ID for Xbox). */
   serial?: string;
   coverUrl?: string;
   acquired: boolean;
