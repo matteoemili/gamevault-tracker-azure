@@ -103,3 +103,24 @@ test('indexed lookups preserve aliases, duplicate matches and regional preferenc
     globalThis.fetch = originalFetch;
   }
 });
+
+test('PS1 title matching prefers PAL releases and falls back when none exist', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    'game (\n name "Regional Game (USA)"\n serial "SLUS-00001"\n)\n' +
+    'game (\n name "Regional Game (Europe) (Disc 2)"\n serial "SCES-00002"\n)\n' +
+    'game (\n name "Regional Game (Europe) (Disc 1)"\n serial "SCES-00001"\n)\n' +
+    'game (\n name "Australian Game (USA)"\n serial "SLUS-00003"\n)\n' +
+    'game (\n name "Australian Game (Australia)"\n serial "SCES-00003"\n)\n' +
+    'game (\n name "US Only (USA)"\n serial "SLUS-00004"\n)\n',
+  );
+  try {
+    const url = serial => `https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/${serial}.jpg`;
+    assert.equal((await catalog.findCatalogCovers('PS1', 'Regional Game')).titleUrl, url('SCES-00001'));
+    assert.equal((await catalog.findCatalogCovers('PS1', 'Australian Game')).titleUrl, url('SCES-00003'));
+    assert.equal((await catalog.findCatalogCovers('PS1', 'US Only')).titleUrl, url('SLUS-00004'));
+    assert.equal((await catalog.findCatalogCovers('PS1', 'Regional Game (USA)')).titleUrl, url('SLUS-00001'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

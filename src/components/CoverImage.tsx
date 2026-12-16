@@ -20,7 +20,8 @@ interface CoverImageProps {
 }
 
 /**
- * Displays an inferred cover, then a serial-based cover, custom URL, or placeholder.
+ * Displays an inferred or serial-based cover, then a custom URL or placeholder.
+ * PS1 serial-based covers take precedence over title inference.
  *
  * Catalog requests are shared; images use normal browser caching.
  */

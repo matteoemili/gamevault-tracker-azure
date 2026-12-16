@@ -41,7 +41,8 @@ separate game and hardware formats. Game CSVs do not include hardware.
 Game covers use title matching for PlayStation, PS2, PS3, PSP, Xbox, Xbox One,
 Wii, Switch and PC where catalog data is available. If an inferred image is unavailable,
 the app tries the game serial (where supported), then its explicit cover URL,
-then a placeholder. Catalogs and images are fetched from third-party sources;
+then a placeholder. For PS1 games, the serial-based cover is tried first, followed
+by a title match that prefers PAL-region releases. Catalogs and images are fetched from third-party sources;
 the first lookup for a platform may download a catalog.
 
 ### Microsoft sign-in

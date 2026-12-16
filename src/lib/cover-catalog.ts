@@ -125,8 +125,9 @@ export async function findCatalogCovers(platform: string, name?: string, serial?
   let titleUrl: string | undefined;
   if (serialCatalogs[system] && matches.length) {
     const rank = (region?: string) => {
+      if (system === 'PS1' && /^(Europe|Australia|France|Germany|Italy|Spain|UK)$/i.test(region ?? '')) return 0;
       const index = ['USA', 'Europe', 'World', 'Japan'].indexOf(region ?? '');
-      return index === -1 ? 4 : index;
+      return index === -1 ? (system === 'PS1' ? 5 : 4) : index + (system === 'PS1' ? 1 : 0);
     };
     const disc = (value: string) => Number(value.match(/\(Disc (\d+)/i)?.[1] ?? 1);
     matches = [...matches].sort((a, b) => rank(a.region) - rank(b.region) || disc(a.title) - disc(b.title)
