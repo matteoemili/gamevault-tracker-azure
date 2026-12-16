@@ -98,9 +98,10 @@ export function coverCandidates(
 ): string[] {
   const custom = customUrl?.trim();
   const automatic = resolvedSerialUrl ?? (serial ? buildCoverUrl(platform, serial) : null);
+  const inferred = inferredUrl && isValidCoverUrl(inferredUrl) ? inferredUrl : null;
+  const serialCover = automatic && isValidCoverUrl(automatic) ? automatic : null;
   return [...new Set([
-    inferredUrl && isValidCoverUrl(inferredUrl) ? inferredUrl : null,
-    automatic && isValidCoverUrl(automatic) ? automatic : null,
+    ...(platform.toUpperCase() === 'PS1' ? [serialCover, inferred] : [inferred, serialCover]),
     custom && isValidCoverUrl(custom) ? custom : null,
   ]
     .filter((url): url is string => !!url))];

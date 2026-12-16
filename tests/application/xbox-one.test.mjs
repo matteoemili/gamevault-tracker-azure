@@ -94,11 +94,12 @@ test('Xbox One has no serial URL template and PlayStation serial lookups still w
     'https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/SCES-00001.jpg');
 });
 
-test('game covers fall back from inference to serial to explicit URL', () => {
+test('PS1 covers prefer serials; other platforms prefer inference', () => {
   const automatic = covers.buildCoverUrl('PS1', 'sces00001');
   const custom = 'https://example.com/cover.jpg';
   const inferred = 'https://example.com/inferred.jpg';
-  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, inferred), [inferred, automatic, custom]);
+  assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom, inferred), [automatic, inferred, custom]);
+  assert.deepEqual(covers.coverCandidates('ps1', undefined, custom, inferred), [inferred, custom]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001', custom), [automatic, custom]);
   assert.deepEqual(covers.coverCandidates('PS1', 'sces00001'), [automatic]);
   assert.deepEqual(covers.coverCandidates('PC', undefined, custom), [custom]);
@@ -153,7 +154,7 @@ test('catalog inference resolves console and store titles with cached requests',
         coverCatalog.findCatalogCovers(platform, 'Example Game'),
         coverCatalog.findCatalogCovers(platform, 'Example Game 2'),
       ]);
-      assert.equal(result.titleUrl, covers.buildCoverUrl(platform, 'SLUS-00002'));
+      assert.equal(result.titleUrl, covers.buildCoverUrl(platform, platform === 'PS1' ? 'SCES-00001' : 'SLUS-00002'));
       assert.equal(again.titleUrl, covers.buildCoverUrl(platform, 'SLUS-00003'));
       assert.equal((await coverCatalog.findCatalogCovers(platform, 'Example')).titleUrl, undefined);
     }
