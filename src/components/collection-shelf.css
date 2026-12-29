@@ -83,6 +83,12 @@
   border-radius: inherit;
 }
 
+/* Landscape art (e.g. a Steam header when no box art exists) is letterboxed, not cropped. */
+.wall-cover[data-orientation='landscape'],
+.library-cover-image[data-orientation='landscape'] {
+  object-fit: contain !important;
+}
+
 .wall-tile.is-wanted,
 .wall-tile.is-priority {
   filter: grayscale(1) contrast(.9);

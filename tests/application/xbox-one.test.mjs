@@ -110,6 +110,15 @@ test('PS1 covers prefer serials; other platforms prefer inference', () => {
   assert.deepEqual(covers.coverCandidates('XBOX', 'MS00402A', custom, automatic, automatic), [automatic, custom]);
 });
 
+test('PC covers try the Steam portrait capsule before the landscape header', () => {
+  const header = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1000360/header.jpg?t=1780904362';
+  const portrait = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1000360/library_600x900.jpg';
+  assert.deepEqual(covers.coverCandidates('PC', undefined, undefined, header), [portrait, header]);
+  const hashed = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1002470/e3bba60af8/header.jpg';
+  assert.deepEqual(covers.coverCandidates('PC', undefined, undefined, hashed), [hashed]);
+  assert.deepEqual(covers.coverCandidates('SWITCH', undefined, undefined, header), [header]);
+});
+
 test('Wii serials use region-specific covers before explicit URLs', () => {
   const custom = 'https://example.com/cover.jpg';
   const inferred = 'https://example.com/inferred.jpg';
