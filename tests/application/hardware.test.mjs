@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import React from 'react';
@@ -11,7 +12,12 @@ let hardwareSections;
 let matchesHardwareFilters;
 let HardwareCard;
 let HardwareCollection;
+let CollectionShelf;
+let SelectedItemPanel;
+let describeHardware;
+let CoverImage;
 let ThemeProvider;
+let collectionViews;
 
 before(async () => {
   server = await createServer({
@@ -23,8 +29,11 @@ before(async () => {
   });
   ({ HardwareRepository, hardwareSections, matchesHardwareFilters } = await server.ssrLoadModule('/src/lib/hardware.ts'));
   ({ HardwareCard } = await server.ssrLoadModule('/src/components/HardwareCard.tsx'));
-  ({ HardwareCollection } = await server.ssrLoadModule('/src/components/HardwareCollection.tsx'));
+  ({ HardwareCollection, describeHardware } = await server.ssrLoadModule('/src/components/HardwareCollection.tsx'));
+  ({ CollectionShelf, SelectedItemPanel } = await server.ssrLoadModule('/src/components/CollectionShelf.tsx'));
+  ({ CoverImage } = await server.ssrLoadModule('/src/components/CoverImage.tsx'));
   ({ ThemeProvider } = await server.ssrLoadModule('/src/contexts/theme-context.tsx'));
+  collectionViews = await server.ssrLoadModule('/src/lib/collection-views.ts');
 });
 
 after(async () => {
@@ -183,4 +192,102 @@ test('hardware collection shows one unlabelled grid and filters by platform', ()
   const filtered = render('PS2');
   assert.match(filtered, /Controller/);
   assert.doesNotMatch(filtered, /Legacy|>Console</);
+});
+
+test('wall groups covers by platform, greys out the wishlist and keeps PS1 covers square', () => {
+  const items = [
+    { id: '1', name: 'First game', platform: 'PS1' },
+    { id: '2', name: 'Second game', platform: 'OTHER' },
+    { id: '3', name: 'Wanted game', platform: 'PS1' },
+  ];
+  const describe = item => ({ status: item.id === '3' ? 'wanted' : 'owned', facts: [{ label: 'Seller', value: 'Market' }] });
+  const html = renderToStaticMarkup(React.createElement(CollectionShelf, {
+    items, categories: [{ id: 'PS1', name: 'PlayStation' }], kind: 'games', describe, onEdit() {}, onDelete() {},
+  }));
+  assert.match(html, /class="library" aria-label="Game library"/);
+  assert.ok(html.indexOf('PlayStation<span>1 of 2 owned') < html.indexOf('OTHER<span>1 of 1 owned'), 'known platforms come first');
+  assert.match(html, /--cover-aspect:1 \/ 1/);
+  assert.doesNotMatch(html, /aria-selected="true"/, 'nothing is selected initially');
+  assert.match(html, /aria-selected="false" aria-label="First game, Owned"[^>]*tabindex="0"[^>]*class="wall-tile is-owned"/);
+  assert.match(html, /aria-selected="false" aria-label="Wanted game, Wishlist"[^>]*tabindex="-1"[^>]*class="wall-tile is-wanted"/);
+  assert.doesNotMatch(html, /library-stand|has-selection/, 'the details panel is hidden until a cover is selected');
+  assert.doesNotMatch(html, /Your library|on the wishlist/, 'collection totals stay in the page header');
+  assert.equal(renderToStaticMarkup(React.createElement(CollectionShelf, {
+    items: [], categories: [], kind: 'games', describe, onEdit() {}, onDelete() {},
+  })), '');
+});
+
+test('selected item panel shows details, actions and a close control', () => {
+  const html = renderToStaticMarkup(React.createElement(SelectedItemPanel, {
+    item: { id: '1', name: 'First game', platform: 'PS1' }, kind: 'games', platformName: 'PlayStation',
+    details: { status: 'priority', facts: [{ label: 'Seller', value: 'Market' }], notes: 'Boxed' },
+    actionsDisabled: true, onClose() {}, onEdit() {}, onDelete() {},
+  }));
+  assert.match(html, /aria-label="Close First game details"/);
+  assert.match(html, /--cover-aspect:1 \/ 1/);
+  assert.match(html, /class="library-status is-priority">Priority</);
+  assert.match(html, />Seller<\/dt><dd>Market</);
+  assert.match(html, />Boxed</);
+  assert.match(html, /disabled="">Edit</);
+  assert.match(html, /disabled="">Delete</);
+});
+
+test('every class the wall renders is styled by its stylesheet', () => {
+  const source = readFileSync(new URL('../../src/components/CollectionShelf.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../src/components/collection-shelf.css', import.meta.url), 'utf8');
+  const classes = new Set([...source.matchAll(/\b((?:library|wall|shelf)-[a-z-]+)/g)].map(([, name]) => name));
+  const unstyled = [...classes].filter(name => !new RegExp(`\\.${name}(?![a-z-])`).test(css));
+  assert.deepEqual(unstyled, []);
+});
+
+test('games and hardware keep independent view settings with their own defaults', () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  try {
+    const { loadCollectionViews, saveCollectionViews, loadActiveView, saveActiveView, resolveView } = collectionViews;
+    assert.equal(loadCollectionViews('games'), 'both');
+    assert.equal(loadCollectionViews('hardware'), 'grid');
+    saveCollectionViews('hardware', 'wall');
+    saveActiveView('games', 'wall');
+    assert.equal(loadCollectionViews('hardware'), 'wall');
+    assert.equal(loadCollectionViews('games'), 'both');
+    assert.equal(loadActiveView('games'), 'wall');
+    assert.equal(loadActiveView('hardware'), 'grid');
+    store.set('gamevault-views-games', 'flow');
+    assert.equal(loadCollectionViews('games'), 'both');
+    assert.equal(resolveView('both', 'wall'), 'wall');
+    assert.equal(resolveView('grid', 'wall'), 'grid');
+    assert.equal(resolveView('wall', 'grid'), 'wall');
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test('hardware library respects search and status filters and retains actions', () => {
+  const items = [
+    { id: '1', name: 'Console', platform: 'PS1', kind: 'console', quantity: 1 },
+    { id: '2', name: 'Controller', platform: 'PS1', kind: 'accessory', quantity: 3, acquired: false, priority: true },
+  ];
+  const html = renderToStaticMarkup(React.createElement(ThemeProvider, null,
+    React.createElement(HardwareCollection, {
+      categories: [{ id: 'PS1', name: 'PlayStation' }], items, platform: 'all', search: 'controller',
+      status: 'wanted', view: 'wall', addOpen: false, loading: false, saving: false,
+      onAddClose() {}, onRetry() {}, onSave() {}, onDelete() {},
+    })));
+  assert.match(html, /aria-label="Hardware library"/);
+  assert.match(html, /aria-label="Controller, Priority"/);
+  assert.match(html, /--cover-aspect:1 \/ 1/);
+  assert.deepEqual(describeHardware(items[1]), {
+    status: 'priority', notes: undefined,
+    facts: [{ label: 'Type', value: 'Accessory' }, { label: 'Quantity', value: '3' }],
+  });
+  assert.doesNotMatch(html, /aria-label="Console,/);
+});
+
+test('interactive game covers are keyboard-focusable', () => {
+  const html = renderToStaticMarkup(React.createElement(CoverImage, {
+    platform: 'PS1', alt: 'Game cover', onClick() {},
+  }));
+  assert.match(html, /role="button"/);
+  assert.match(html, /tabindex="0"/);
 });

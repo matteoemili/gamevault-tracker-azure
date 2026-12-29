@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { Fragment, useState, useRef, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -7,7 +7,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -20,13 +26,14 @@ import {
 } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { DotsThree, DownloadSimple, UploadSimple, Tag, MagnifyingGlass, Star, Warning, ArrowsClockwise } from '@phosphor-icons/react';
+import { DotsThree, DownloadSimple, UploadSimple, Tag, SquaresFour, MagnifyingGlass, Star, Warning, ArrowsClockwise } from '@phosphor-icons/react';
 import { generateBlankCSV, generateBlankHardwareCSV, exportGamesToCSV, exportHardwareToCSV, parseCSV, parseHardwareCSV, downloadCSV } from '@/lib/csv';
 import { Game, Hardware } from '@/lib/types';
 import { DEFAULT_CATEGORIES } from '@/lib/categories';
 import { toast } from 'sonner';
 import { CategoryDialog, PlatformCategory } from './CategoryDialog';
 import { PlatformLogo } from './PlatformLogo';
+import type { CollectionViews, ViewCollection } from '@/lib/collection-views';
 
 interface ImportExportMenuProps {
   games: Game[];
@@ -40,10 +47,12 @@ interface ImportExportMenuProps {
   hardwareAvailable: boolean;
   hardwareSaving: boolean;
   onImportHardware: (items: Hardware[]) => Promise<{ saved: number; error?: string }>;
+  views: Record<ViewCollection, CollectionViews>;
+  onViewsChange: (collection: ViewCollection, views: CollectionViews) => void;
 }
 
 export function ImportExportMenu({ games, onImport, onRefresh, categories, onCategoriesChange,
-  hardwareItems, hardwareAvailable, hardwareSaving, onImportHardware }: ImportExportMenuProps) {
+  hardwareItems, hardwareAvailable, hardwareSaving, onImportHardware, views, onViewsChange }: ImportExportMenuProps) {
   const [showTemplateTypeDialog, setShowTemplateTypeDialog] = useState(false);
   const [showImportTypeDialog, setShowImportTypeDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
@@ -369,6 +378,26 @@ export function ImportExportMenu({ games, onImport, onRefresh, categories, onCat
             <Tag className="mr-2" />
             Manage Categories
           </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="gap-2 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground">
+              <SquaresFour className="mr-2" />
+              Collection Views
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {(['games', 'hardware'] as const).map((target, index) => (
+                <Fragment key={target}>
+                  {index > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuRadioGroup value={views[target]}
+                    onValueChange={value => onViewsChange(target, value as CollectionViews)}>
+                    <DropdownMenuLabel>{target === 'games' ? 'Games' : 'Hardware'}</DropdownMenuLabel>
+                    <DropdownMenuRadioItem value="grid">Grid only</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="wall">Wall only</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="both">Grid and Wall</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </Fragment>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -22,6 +22,21 @@ import { DarkModeToggle } from '@/components/DarkModeToggle';
 import { AccountControl } from '@/components/AccountControl';
 import { useTheme } from '@/contexts/theme-context';
 import { collectionGridClass } from '@/lib/themes';
+import { CollectionShelf, type ShelfDetails } from '@/components/CollectionShelf';
+import { loadActiveView, loadCollectionViews, resolveView, saveActiveView, saveCollectionViews, type CollectionView, type CollectionViews, type ViewCollection } from '@/lib/collection-views';
+import { formatDate } from '@/lib/utils';
+
+const money = (value?: number | null) => value == null ? undefined : `£${value.toFixed(2)}`;
+
+function describeGame(game: Game): ShelfDetails {
+  const facts = [
+    { label: game.acquired ? 'Paid' : 'Target price', value: money(game.acquired ? game.purchasePrice : game.targetPrice) },
+    { label: 'Acquired', value: game.acquired && game.acquisitionDate ? formatDate(game.acquisitionDate, 'd MMM yyyy') : undefined },
+    { label: 'Seller', value: game.seller },
+    { label: 'Serial', value: game.serial },
+  ].filter((fact): fact is { label: string; value: string } => Boolean(fact.value));
+  return { status: game.acquired ? 'owned' : game.priority ? 'priority' : 'wanted', facts, notes: game.notes };
+}
 
 function App() {
   const azureConfig = getAzureConfig();
@@ -30,6 +45,25 @@ function App() {
   const [categories, setCategories, categoriesLoading, categoriesError] = useAzureTableList<PlatformCategory>(azureConfig.tables.categories, DEFAULT_CATEGORIES);
   const hardware = useHardware(azureConfig);
   const [collection, setCollection] = useState<Collection>('games');
+  const [viewSettings, setViewSettings] = useState<Record<ViewCollection, CollectionViews>>(() => ({
+    games: loadCollectionViews('games'),
+    hardware: loadCollectionViews('hardware'),
+  }));
+  const [activeViews, setActiveViews] = useState<Record<ViewCollection, CollectionView>>(() => ({
+    games: loadActiveView('games'),
+    hardware: loadActiveView('hardware'),
+  }));
+  const gamesView = resolveView(viewSettings.games, activeViews.games);
+  const hardwareView = resolveView(viewSettings.hardware, activeViews.hardware);
+  const collectionView = collection === 'games' ? gamesView : hardwareView;
+  const changeCollectionViews = (target: ViewCollection, views: CollectionViews) => {
+    setViewSettings(current => ({ ...current, [target]: views }));
+    saveCollectionViews(target, views);
+  };
+  const showView = (view: CollectionView) => {
+    setActiveViews(current => ({ ...current, [collection]: view }));
+    saveActiveView(collection, view);
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [hardwareSearch, setHardwareSearch] = useState('');
   const [hardwareStatus, setHardwareStatus] = useState<StatusFilter>('all');
@@ -187,6 +221,8 @@ function App() {
     hardwareAvailable: !hardware.loading && !hardware.loadError && !hardware.saving && !categoriesLoading && !categoriesError,
     hardwareSaving: hardware.saving,
     onImportHardware: hardware.importItems,
+    views: viewSettings,
+    onViewsChange: changeCollectionViews,
   };
   const hardwareCategories = hardwareSections(catList, hardware.items);
   const hardwareCounts: Record<string, number> = { all: hardware.items.length };
@@ -392,6 +428,18 @@ function App() {
         </header>
       )}
 
+      {viewSettings[collection] === 'both' && (
+        <div className="container mx-auto max-w-7xl px-4 pt-5">
+          <nav aria-label="Collection view" className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground mr-1">View</span>
+            <Button size="sm" variant={collectionView === 'grid' ? 'default' : 'outline'}
+              aria-pressed={collectionView === 'grid'} onClick={() => showView('grid')}>Grid</Button>
+            <Button size="sm" variant={collectionView === 'wall' ? 'default' : 'outline'}
+              aria-pressed={collectionView === 'wall'} onClick={() => showView('wall')}>Wall</Button>
+          </nav>
+        </div>
+      )}
+
       {/* ── MAIN CONTENT ── */}
       {collection === 'games' ? <main className="container mx-auto px-4 max-w-7xl" style={{
         paddingTop: '24px',
@@ -430,6 +478,9 @@ function App() {
               </div>
             )}
           </div>
+        ) : gamesView === 'wall' ? (
+          <CollectionShelf items={filteredGames} categories={catList} kind="games" describe={describeGame}
+            onEdit={handleEditGame} onDelete={game => handleDeleteGame(game.id)} />
         ) : (
           <div className={collectionGridClass(theme)}>
             {filteredGames.map(game => (
@@ -458,6 +509,7 @@ function App() {
           onRetry={categoriesError ? () => window.location.reload() : hardware.retry}
           onSave={hardware.save}
           onDelete={hardware.remove}
+          view={hardwareView}
         />
       )}
 

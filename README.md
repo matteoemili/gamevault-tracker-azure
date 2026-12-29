@@ -28,6 +28,7 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed multi-instance deployment inst
 - 🏷️ **Categories**: Organize games by platform (PlayStation, PC, etc.)
 - 📊 **Filtering**: Filter by platform, ownership status, and priority
 - 🔍 **Search**: Quickly find games in your collection
+- 🖼️ **Wall view**: Browse covers as a wall grouped by platform, with wishlist titles greyed out; selecting a cover shows its details, Edit and Delete; select it again, press Escape or use Close to hide them. Covers on a shelf share one height and original PlayStation covers stay square. Games and Hardware each have their own setting under **Collection Views** in the collection menu: Grid only, Wall only, or both with a toggle. Hardware starts on Grid only. Choices are remembered in this browser, and the Wall follows the selected theme and light or dark mode.
 - 📤 **Import/Export**: Backup and restore your game collection
 - ☁️ **Cloud Storage**: Data stored in Azure Table Storage for access anywhere
 - 🔑 **Microsoft Sign-in**: Sign in with a Microsoft account using Azure Static Web Apps
