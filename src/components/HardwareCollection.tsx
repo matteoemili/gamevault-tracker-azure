@@ -15,6 +15,19 @@ import type { PlatformCategory } from './CategoryDialog';
 import { HardwareCard } from './HardwareCard';
 import { useTheme } from '@/contexts/theme-context';
 import { collectionGridClass } from '@/lib/themes';
+import { CollectionShelf, type ShelfDetails } from './CollectionShelf';
+import type { CollectionView } from '@/lib/collection-views';
+
+export function describeHardware(item: Hardware): ShelfDetails {
+  const facts = [
+    { label: 'Type', value: item.kind === 'console' ? 'Console' : 'Accessory' },
+    { label: 'Quantity', value: item.quantity > 1 ? String(item.quantity) : undefined },
+    { label: 'Paid', value: item.purchasePrice == null ? undefined : `£${item.purchasePrice.toFixed(2)}` },
+    { label: 'Serial', value: item.serial },
+  ].filter((fact): fact is { label: string; value: string } => Boolean(fact.value));
+  const owned = item.acquired !== false;
+  return { status: owned ? 'owned' : item.priority ? 'priority' : 'wanted', facts, notes: item.notes };
+}
 
 interface HardwareCollectionProps {
   categories: PlatformCategory[];
@@ -30,10 +43,11 @@ interface HardwareCollectionProps {
   onRetry: () => void;
   onSave: (item: Hardware) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  view?: CollectionView;
 }
 
 export function HardwareCollection({
-  categories, platform, search, status, addOpen, onAddClose, items, loading, loadError, saving, onRetry, onSave, onDelete,
+  categories, platform, search, status, addOpen, onAddClose, items, loading, loadError, saving, onRetry, onSave, onDelete, view = 'grid',
 }: HardwareCollectionProps) {
   const { theme } = useTheme();
   const [draft, setDraft] = useState<{ item?: Hardware; platform: string } | null>(null);
@@ -78,6 +92,9 @@ export function HardwareCollection({
           <p className="text-muted-foreground">No matching platform. Select another platform or add a category in Games.</p>
         ) : visibleItems.length === 0 ? (
           <p className="text-sm text-muted-foreground">{query || status !== 'all' ? 'No matching hardware.' : 'No hardware recorded yet.'}</p>
+        ) : view === 'wall' ? (
+          <CollectionShelf<Hardware> items={visibleItems} categories={sections} kind="hardware" describe={describeHardware}
+            actionsDisabled={!available} onEdit={item => setDraft({ item, platform: item.platform })} onDelete={setDeleting} />
         ) : (
           <div className={collectionGridClass(theme)}>
             {visibleItems.map(item => (

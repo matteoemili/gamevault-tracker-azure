@@ -1,4 +1,4 @@
-import { useEffect, useState, CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { coverCandidates } from '@/lib/covers';
 import { findCatalogCovers } from '@/lib/cover-catalog';
 import placeholderSrc from '@/assets/cover-placeholder.svg';
@@ -17,6 +17,8 @@ interface CoverImageProps {
   style?: CSSProperties;
   /** Optional click handler — used to open the game detail modal. */
   onClick?: () => void;
+  /** Rendered instead of the generic placeholder when no cover can be loaded. */
+  fallback?: ReactNode;
 }
 
 /**
@@ -25,7 +27,7 @@ interface CoverImageProps {
  *
  * Catalog requests are shared; images use normal browser caching.
  */
-export function CoverImage({ platform, name, serial, coverUrl, alt, className, style, onClick }: CoverImageProps) {
+export function CoverImage({ platform, name, serial, coverUrl, alt, className, style, onClick, fallback }: CoverImageProps) {
   const [resolved, setResolved] = useState<{
     platform: string; name?: string; serial?: string; titleUrl?: string; serialUrl?: string;
   } | null>(null);
@@ -54,15 +56,17 @@ export function CoverImage({ platform, name, serial, coverUrl, alt, className, s
       className={className}
       style={style}
       onClick={onClick}
+      fallback={fallback}
     />
   );
 }
 
 function CoverImageWithFallback({
-  candidates, serial, alt, className, style, onClick,
+  candidates, serial, alt, className, style, onClick, fallback,
 }: Omit<CoverImageProps, 'platform' | 'name' | 'coverUrl'> & { candidates: string[] }) {
   const [index, setIndex] = useState(0);
   const imgSrc = candidates[index] ?? placeholderSrc;
+  if (fallback !== undefined && index >= candidates.length) return <>{fallback}</>;
 
   const handleError = () => {
     if (index < candidates.length) {
@@ -78,6 +82,14 @@ function CoverImageWithFallback({
       onError={handleError}
       className={className}
       onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
+      } : undefined}
       title={serial ? `Serial: ${serial}` : undefined}
       // Merge caller-provided styles with the base rules so e.g. RetroCard's
       // border treatment is applied alongside the required objectFit/display.
