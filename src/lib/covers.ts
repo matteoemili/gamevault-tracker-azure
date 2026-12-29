@@ -89,6 +89,14 @@ export function isValidCoverUrl(value: string): boolean {
   }
 }
 
+const STEAM_HEADER = /^(https:\/\/[^/]+\/(?:store_item_assets\/)?steam\/apps\/\d+)\/header\.jpg(?:\?.*)?$/;
+
+/** Steam's portrait box-art capsule for a store header URL, when it can be derived. */
+export function steamPortraitUrl(headerUrl: string): string | null {
+  const match = headerUrl.match(STEAM_HEADER);
+  return match ? `${match[1]}/library_600x900.jpg` : null;
+}
+
 export function coverCandidates(
   platform: string,
   serial?: string,
@@ -99,9 +107,10 @@ export function coverCandidates(
   const custom = customUrl?.trim();
   const automatic = resolvedSerialUrl ?? (serial ? buildCoverUrl(platform, serial) : null);
   const inferred = inferredUrl && isValidCoverUrl(inferredUrl) ? inferredUrl : null;
+  const portrait = platform.toUpperCase() === 'PC' && inferred ? steamPortraitUrl(inferred) : null;
   const serialCover = automatic && isValidCoverUrl(automatic) ? automatic : null;
   return [...new Set([
-    ...(platform.toUpperCase() === 'PS1' ? [serialCover, inferred] : [inferred, serialCover]),
+    ...(platform.toUpperCase() === 'PS1' ? [serialCover, inferred] : [portrait, inferred, serialCover]),
     custom && isValidCoverUrl(custom) ? custom : null,
   ]
     .filter((url): url is string => !!url))];

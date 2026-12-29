@@ -46,7 +46,7 @@ const COVER_ASPECTS: Readonly<Record<string, string>> = {
   PSP: '4 / 7',
   XBOX: '5 / 7',
   XBOXONE: '4 / 5',
-  PC: '92 / 43',
+  PC: '27 / 38',
   WII: '5 / 7',
   SWITCH: '5 / 8',
 };
@@ -58,12 +58,11 @@ function shelfStyle(platform: string, kind: 'games' | 'hardware') {
   const aspect = kind === 'games' ? COVER_ASPECTS[id] ?? '5 / 7' : '1 / 1';
   const [width, height] = aspect.split('/').map(Number);
   const ratio = width / height;
-  const wide = ratio > 1.2;
   return {
     '--platform-color': PLATFORM_COLORS[id] ?? '#62728b',
     '--cover-aspect': aspect,
     '--cover-ratio': ratio,
-    '--tile-width': wide ? '11rem' : '6.75rem',
+    '--tile-width': '6.75rem',
   } as CSSProperties;
 }
 

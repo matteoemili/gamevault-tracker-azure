@@ -65,6 +65,7 @@ function CoverImageWithFallback({
   candidates, serial, alt, className, style, onClick, fallback,
 }: Omit<CoverImageProps, 'platform' | 'name' | 'coverUrl'> & { candidates: string[] }) {
   const [index, setIndex] = useState(0);
+  const [landscape, setLandscape] = useState(false);
   const imgSrc = candidates[index] ?? placeholderSrc;
   if (fallback !== undefined && index >= candidates.length) return <>{fallback}</>;
 
@@ -80,6 +81,8 @@ function CoverImageWithFallback({
       alt={alt}
       loading="lazy"
       onError={handleError}
+      onLoad={event => setLandscape(event.currentTarget.naturalWidth > event.currentTarget.naturalHeight * 1.2)}
+      data-orientation={landscape ? 'landscape' : undefined}
       className={className}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
